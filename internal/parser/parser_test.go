@@ -50,6 +50,7 @@ func TestBreakingVisibility(t *testing.T) {
 	for _, tc := range []struct{ name, body, section string }{
 		{"HTML comment", "<!--\nBREAKING CHANGE: example\n-->", "Changed"},
 		{"pre", "<pre>\nBREAKING CHANGE: example\n</pre>", "Changed"},
+		{"script", "<script>\nBREAKING CHANGE: example\n</script>", "Changed"},
 		{"pre with attributes", "<PRE class=\"example\">\nBREAKING-CHANGE: example\n</PRE>", "Changed"},
 		{"after pre", "<pre>\nBREAKING CHANGE: example\n</pre>\nBREAKING CHANGE: real", "Breaking"},
 		{"backticks", "```text\nBREAKING CHANGE: example\n```", "Changed"},
