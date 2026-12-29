@@ -37,17 +37,30 @@ var thematicBreak = regexp.MustCompile(`^ {0,3}((-[ \t]*){3,}|(\*[ \t]*){3,}|(_[
 var setextTitle = regexp.MustCompile(`^ {0,3}[^ \t\r]`)
 var setextUnderline = regexp.MustCompile(`^ {0,3}-+[ \t]*\r?$`)
 var commentStart = regexp.MustCompile(`^ {0,3}<!--`)
+var commentEnd = regexp.MustCompile(`-->`)
+var preStart = regexp.MustCompile(`(?i)^ {0,3}<pre([[:space:]>]|$)`)
+var preEnd = regexp.MustCompile(`(?i)</pre>`)
 var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 
 func firstMarkdownHeading(src []byte) int {
 	var fence []byte
-	inComment := false
+	var htmlEnd *regexp.Regexp
 	rest := bytes.TrimPrefix(src, []byte("\uFEFF"))
 	rest = rest[len(yamlFrontMatter.Find(rest)):]
 	for len(rest) > 0 {
 		line, next, _ := bytes.Cut(rest, []byte("\n"))
-		if inComment || (fence == nil && commentStart.Match(line)) {
-			inComment = !bytes.Contains(line, []byte("-->"))
+		if fence == nil && htmlEnd == nil {
+			switch {
+			case commentStart.Match(line):
+				htmlEnd = commentEnd
+			case preStart.Match(line):
+				htmlEnd = preEnd
+			}
+		}
+		if htmlEnd != nil {
+			if htmlEnd.Match(line) {
+				htmlEnd = nil
+			}
 			rest = next
 			continue
 		}
