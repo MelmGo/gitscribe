@@ -794,3 +794,43 @@ printf '%s\n' '-----BEGIN PGP SIGNATURE-----' '' 'dGVzdA==' '-----END PGP SIGNAT
 		t.Fatalf("expected no GPG verification, marker stat error = %v", err)
 	}
 }
+
+func TestUpgradeNotes(t *testing.T) {
+	dir, g := repository(t)
+	g("commit", "--allow-empty", "-m", "fix: update parser")
+	args := []string{"generate", "--repo", dir, "--dry-run", "--from", "HEAD^"}
+	var offline, stderr bytes.Buffer
+	if err := run(append(args, "--ai=false"), &offline, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(offline.String(), "update parser") {
+		t.Fatal(offline.String())
+	}
+	for _, tc := range []struct {
+		text     string
+		fallback bool
+	}{
+		{"Before upgrading, delete config.yaml", true},
+		{"After upgrading, run setup", true},
+		{"Fixed a crash after upgrading", false},
+	} {
+		t.Run(tc.text, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				content := fmt.Sprintf(`{"items":[{"ids":[0],"text":%q,"migration":""}]}`, tc.text)
+				json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": content}}}})
+			}))
+			defer srv.Close()
+			var out, warn bytes.Buffer
+			if err := run(append(args, "--ai", "--llm-base-url", srv.URL), &out, &warn); err != nil {
+				t.Fatal(err)
+			}
+			if tc.fallback {
+				if !strings.Contains(warn.String(), "warning") || out.String() != offline.String() || strings.Contains(out.String(), tc.text) {
+					t.Fatal(out.String(), warn.String())
+				}
+			} else if warn.Len() != 0 || !strings.Contains(out.String(), tc.text) {
+				t.Fatal(out.String(), warn.String())
+			}
+		})
+	}
+}

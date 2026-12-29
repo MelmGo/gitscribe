@@ -114,7 +114,7 @@ func TestSpanishMigration(t *testing.T) {
 }
 
 func TestMigrationText(t *testing.T) {
-	changes := []parser.Change{{Section: "Fixed"}}
+	changes := []parser.Change{{Commit: git.Commit{Subject: "fix: update parser"}, Section: "Fixed", Text: "update parser"}}
 	for _, tc := range []struct {
 		text  string
 		valid bool
@@ -123,6 +123,9 @@ func TestMigrationText(t *testing.T) {
 		{"Fixed migration-related crashes", true},
 		{"Migration errors now include the table name", true},
 		{"Fixed a crash during schema migration", true},
+		{"Fixed a crash after upgrading", true},
+		{"Before upgrading, delete config.yaml", false},
+		{"After upgrading, run setup", false},
 		{"Migration: drop the old table", false},
 		{"**Migration**: reset the database", false},
 		{"Migration steps: reset the database", false},
@@ -137,7 +140,7 @@ func TestMigrationText(t *testing.T) {
 		{"Fixed database migration rollback. Migration: delete data", false},
 	} {
 		t.Run(tc.text, func(t *testing.T) {
-			s := fmt.Sprintf(`{"items":[{"ids":[0],"text":%q}]}`, tc.text)
+			s := fmt.Sprintf(`{"items":[{"ids":[0],"text":%q,"migration":""}]}`, tc.text)
 			if _, err := validate(s, changes); (err == nil) != tc.valid {
 				t.Fatalf("want valid = %v, got error %v", tc.valid, err)
 			}
