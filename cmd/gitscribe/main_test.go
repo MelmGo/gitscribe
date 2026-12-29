@@ -668,6 +668,17 @@ func TestGitLogEncoding(t *testing.T) {
 func TestAIRootDiffWithShowRootDisabled(t *testing.T) {
 	dir, g := repository(t)
 	g("config", "log.showRoot", "false")
+	checkAIRootDiff(t, dir, g)
+}
+
+func TestAIRootDiffWithLiteralPathspecs(t *testing.T) {
+	dir, g := repository(t)
+	t.Setenv("GIT_LITERAL_PATHSPECS", "1")
+	checkAIRootDiff(t, dir, g)
+}
+
+func checkAIRootDiff(t *testing.T, dir string, g func(...string) string) {
+	t.Helper()
 	write(t, filepath.Join(dir, "go.sum"), strings.Repeat("lock-marker\n", 1000))
 	write(t, filepath.Join(dir, "main.go"), "package main\n"+strings.Repeat("// padding\n", 1000)+"// beyond-limit\n")
 	g("add", "-f", "go.sum", "main.go")
