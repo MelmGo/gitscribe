@@ -222,7 +222,9 @@ func TestJSONHistoryPreservesExtraFields(t *testing.T) {
 }
 
 func TestHTMLOpenersInReleaseNotes(t *testing.T) {
-	const history = "## [v1]\r\n<!-- preserved <style> -->\r\n- old"
+	const history = "## [v1]\r\n<!-- preserved <style> <template> -->\r\n- old"
+	const templates = `<template> <TEMPLATE> <Template id="example"> <template-example>`
+	const escaped = `&lt;template> &lt;TEMPLATE> &lt;Template id="example"> <template-example>`
 	const later = "\n### Other\n\n- visible (def)\n\n"
 	path := filepath.Join(t.TempDir(), "tpl")
 	if err := os.WriteFile(path, []byte("{{with index .Notes 0}}{{.Text}}|{{.Migration}}{{end}}"), 0600); err != nil {
@@ -239,6 +241,10 @@ func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 			"### Fixed\n\n- handle &lt;style> &lt;STYLE> &lt;Style media=\"screen\"> ()\n"},
 		{"llm style", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: "handle <STYLE> <style> <Style media=\"screen\">", Migration: "replace <Style media=\"screen\"> with <style-example>"}}},
 			"### Breaking\n\n- handle &lt;STYLE> &lt;style> &lt;Style media=\"screen\"> ()\n  - replace &lt;Style media=\"screen\"> with <style-example>\n"},
+		{"offline template", Offline("v2", []parser.Change{{Section: "Fixed", Text: templates}}),
+			"### Fixed\n\n- " + escaped + " ()\n"},
+		{"llm template", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: templates, Migration: "replace " + templates}}},
+			"### Breaking\n\n- " + escaped + " ()\n  - replace " + escaped + "\n"},
 		{"offline script", Offline("v2", []parser.Change{{Section: "Fixed", Text: "handle <script>"}}),
 			"### Fixed\n\n- handle &lt;script> ()\n"},
 		{"llm script", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: "handle <SCRIPT>", Migration: "replace <ScRiPt async> with <script-example>"}}},
@@ -273,6 +279,10 @@ func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 func TestHTMLOpenersInVersion(t *testing.T) {
 	for _, tc := range []struct{ version, want string }{
 		{"1.2.0<!--", "1.2.0&lt;!--"},
+		{"1.2.0<template>", "1.2.0&lt;template>"},
+		{"1.2.0<TEMPLATE>", "1.2.0&lt;TEMPLATE>"},
+		{`1.2.0<Template id="example">`, `1.2.0&lt;Template id="example">`},
+		{"1.2.0<template-example>", "1.2.0<template-example>"},
 		{"1.2.0<style>", "1.2.0&lt;style>"},
 		{"1.2.0<STYLE>", "1.2.0&lt;STYLE>"},
 		{`1.2.0<Style media="screen">`, `1.2.0&lt;Style media="screen">`},
