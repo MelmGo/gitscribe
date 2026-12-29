@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"io"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -15,7 +16,7 @@ import (
 
 type Config struct {
 	Repo, From, To, Version, Output, Format, Template, Lang, BaseURL, Model string
-	DryRun, AI, Diff                                                        bool
+	DryRun, AI, Diff, AllowAPIKey                                           bool
 	Ignore                                                                  []*regexp.Regexp
 }
 
@@ -103,17 +104,20 @@ func Load(args []string, help io.Writer) (Config, error) {
 			return c, errors.New("expected string or boolean configuration value")
 		}
 	}
-	var invalid bool
+	var invalid, yamlURL, yamlAI bool
 	f.VisitAll(func(v *flag.Flag) {
 		n := v.Name
-		if cli[n] || n == "ai" {
+		if cli[n] {
 			return
 		}
 		s, ok := env(n)
 		if !ok {
 			s, ok = values[n]
-			if ok && c.AI && n == "llm-base-url" {
-				invalid = true
+			switch n {
+			case "llm-base-url":
+				yamlURL = ok
+			case "ai":
+				yamlAI = ok
 			}
 		}
 		if ok && v.Value.Set(s) != nil {
@@ -121,7 +125,7 @@ func Load(args []string, help io.Writer) (Config, error) {
 		}
 	})
 	if invalid {
-		return c, errors.New("invalid configuration or untrusted AI address (confirm with --llm-base-url)")
+		return c, errors.New("invalid configuration")
 	}
 	if c.Repo == "" || c.To == "" || c.Output == "" || strings.TrimSpace(c.Version) == "" || strings.ContainsAny(c.Version, "\r\n") {
 		return c, errors.New("invalid repo, revision, output or version")
@@ -133,6 +137,12 @@ func Load(args []string, help io.Writer) (Config, error) {
 		u, e := url.Parse(c.BaseURL)
 		if e != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "https" && u.Scheme != "http") || c.Model == "" || c.Lang == "" {
 			return c, errors.New("invalid AI configuration")
+		}
+		// Repository settings may only initiate keyless loopback requests.
+		c.AllowAPIKey = !yamlAI && !yamlURL
+		host := u.Hostname()
+		if !c.AllowAPIKey && strings.ToLower(host) != "localhost" && !net.ParseIP(host).IsLoopback() {
+			return c, errors.New("remote AI requires trusted AI consent and endpoint (use --ai and --llm-base-url)")
 		}
 	}
 	if _, ok := env("ignore"); ok || cli["ignore"] || patterns == nil {

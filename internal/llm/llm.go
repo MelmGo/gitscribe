@@ -24,6 +24,7 @@ type Note struct {
 type Client struct {
 	BaseURL, Model, Lang, Key string
 	Timeout                   time.Duration
+	OmitAuthorization         bool // Keep Key for payload and response checks.
 }
 
 type input struct {
@@ -97,7 +98,7 @@ func (c Client) request(ctx context.Context, payload []byte) (string, error) {
 			return "", invalid
 		}
 		req.Header.Set("Content-Type", "application/json")
-		if c.Key != "" {
+		if !c.OmitAuthorization && c.Key != "" {
 			req.Header.Set("Authorization", "Bearer "+c.Key)
 		}
 		res, e := client.Do(req)

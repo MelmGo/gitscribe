@@ -42,7 +42,7 @@ Explicit CLI values win over environment values, then `.gitscribe.yaml`, then de
 | `--template` | GITSCRIBE_TEMPLATE | template | empty, required for custom |
 | `--dry-run` | GITSCRIBE_DRY_RUN | dry_run | false, print only the new release |
 | `--ignore` | GITSCRIBE_IGNORE | ignore | empty, comma-separated Go regexes on subjects or a YAML list |
-| `--ai` | ignored | ignored | false, CLI consent only |
+| `--ai` | GITSCRIBE_AI | ai | false, enable AI rewriting |
 | `--lang` | GITSCRIBE_LANG | lang | en, AI language |
 | `--include-diff` | GITSCRIBE_INCLUDE_DIFF | include_diff | false, AI patches |
 | `--llm-base-url` | GITSCRIBE_LLM_BASE_URL | llm_base_url | https://api.openai.com/v1 |
@@ -78,14 +78,21 @@ Every write adds a release, even for a repeated version. GitScribe renders befor
 
 ## Optional AI and credentials
 
-Only an explicit `--ai` authorizes requests. Repository YAML and environment settings cannot activate AI. When the effective endpoint comes from YAML, GitScribe refuses AI until you supply a trusted address with `--llm-base-url`. An environment endpoint overrides YAML and is trusted with CLI consent. Redirects are refused. Supply the key through a secret manager as GITSCRIBE_LLM_API_KEY. Never put it in flags, YAML or URLs. Use HTTPS for remote services. Plain HTTP exposes data in transit.
+AI follows normal precedence. `--ai=false` overrides both environment and YAML, and `GITSCRIBE_AI=false` overrides YAML. If YAML supplies either the effective AI enablement or the effective endpoint, GitScribe permits only localhost or loopback IP addresses and omits Authorization. YAML alone cannot activate the default OpenAI endpoint. Redirects are refused.
+
+For remote requests or API key use, enable AI with `--ai` or `GITSCRIBE_AI=true` and use the default endpoint or set one with `--llm-base-url` or `GITSCRIBE_LLM_BASE_URL`. Supply the key through a secret manager as GITSCRIBE_LLM_API_KEY. Never put it in flags, YAML or URLs. Use HTTPS for remote services. Plain HTTP exposes data in transit.
 
 ```sh
 # OpenAI-compatible server, key already injected into the environment
 gitscribe generate --ai --llm-base-url https://api.openai.com/v1 --llm-model gpt-4o-mini --lang en --dry-run
+```
 
-# Local Ollama with an installed model, without forwarding any inherited key
-GITSCRIBE_LLM_API_KEY='' gitscribe generate --ai --llm-base-url http://localhost:11434 --llm-model llama3.2 --lang ru --dry-run
+For local Ollama with an installed model, save this in `.gitscribe.yaml` and run `gitscribe generate --dry-run`.
+
+```yaml
+ai: true
+llm_base_url: http://localhost:11434
+llm_model: llama3.2
 ```
 
 The client appends /v1/chat/completions, accepting a base with or without /v1. Dry-run still contacts the server when AI is enabled. It sends subjects, bodies, categories and batch IDs. With `--include-diff` it sends up to 8 KiB of patch per commit, excluding go.sum, go.work.sum, package-lock.json, pnpm-lock.yaml, *.lock and similar files. Check for sensitive data first. Use `--include-diff=false` to override repository settings.
