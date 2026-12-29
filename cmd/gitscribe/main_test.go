@@ -403,7 +403,7 @@ func TestDiffFromSubdirectoryExcludesRepositoryLocks(t *testing.T) {
 
 func TestMigrationNotes(t *testing.T) {
 	dir, g := repository(t)
-	g("commit", "--allow-empty", "-m", "feat!: update API", "-m", "~~~sql\nMigration: drop old table\n~~~\n<!--\nMigration: delete config.yaml\n-->\n<pre>\nMigration: remove index\n</pre>\nMigration: use la API nueva")
+	g("commit", "--allow-empty", "-m", "feat!: update API", "-m", "~~~sql\nMigration: drop old table\n~~~\n<!--\nMigration: delete config.yaml\n-->\n<pre>\nMigration: remove index\n</pre>\nMigration: dbmate up\nMigration: use la API nueva")
 	args := []string{"generate", "--repo", dir, "--dry-run", "--lang", "es"}
 	var offline, stderr bytes.Buffer
 	if err := run(append(args, "--ai=false"), &offline, &stderr); err != nil {
@@ -424,6 +424,7 @@ func TestMigrationNotes(t *testing.T) {
 		{"code example", "Se actualizó la API", "Migration: drop old table", true},
 		{"HTML comment", "Se actualizó la API", "Migration: delete config.yaml", true},
 		{"HTML example", "Se actualizó la API", "Migration: remove index", true},
+		{"confirmed dbmate", "Updated API", "Migration: dbmate up", false},
 		{"confirmed", "Se actualizó la API", "Migration: use la API nueva", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -906,6 +907,10 @@ func TestUpgradeNotes(t *testing.T) {
 	}{
 		{"Before upgrading, delete config.yaml", true},
 		{"After upgrading, run setup", true},
+		{"Run dbmate up before deployment", true},
+		{"dbmate up", true},
+		{"Run dbmate migrate", true},
+		{"Fixed dbmate configuration", false},
 		{"liquibase update", true},
 		{"Run `liquibase update` before starting the application", true},
 		{"Fixed a crash in `liquibase update`", false},
