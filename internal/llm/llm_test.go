@@ -68,6 +68,22 @@ func TestValidation(t *testing.T) {
 	if _, e := validate(`{"items":[{"ids":[0],"text":"change","migration":"Migration: set A"}]}`, changes); e != nil {
 		t.Fatal(e)
 	}
+	for _, tc := range []struct {
+		body, section, migration string
+		valid                    bool
+	}{
+		{"Migration: set A\r\n", "Breaking", "Migration: set A", true},
+		{"Details\r\nMigration: set A\r\nMore details\r\n", "Breaking", "Migration: set A", true},
+		{"Migration: set A\r\n", "Breaking", "Migration: set B", false},
+		{"Migration: set A\r\n", "Changed", "Migration: set A", false},
+		{"Migration: set A \r\n", "Breaking", "Migration: set A", false},
+	} {
+		changes := []parser.Change{{Commit: git.Commit{Body: tc.body}, Section: tc.section}}
+		s := fmt.Sprintf(`{"items":[{"ids":[0],"text":"change","migration":%q}]}`, tc.migration)
+		if _, err := validate(s, changes); (err == nil) != tc.valid {
+			t.Errorf("body %q, section %s, migration %q: want valid=%t, got err=%v", tc.body, tc.section, tc.migration, tc.valid, err)
+		}
+	}
 }
 
 func TestSpanishMigration(t *testing.T) {
