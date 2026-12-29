@@ -64,7 +64,7 @@ include_diff: false
 
 Markdown uses Keep a Changelog headings. Features go to Added, fixes to Fixed, docs, chores, refactors, performance and tests to Changed, and remove/revert to Removed. A conventional `!` or a `BREAKING CHANGE:` footer takes precedence and goes to Breaking. Other subjects stay in Other. Empty sections are omitted. Merges and releases are included unless ignored.
 
-Markdown insertion preserves the preamble before the first level-two heading. JSON is a newest-first array of releases containing `version`, `commits` and `notes`. Each commit has `sha`, `short_sha`, `author`, `date` (author ISO date), `subject`, `body`, `type`, `section` and `text`. Notes carry short SHAs. Patches are never rendered. Use a separate output per format. Invalid JSON history leaves the file untouched.
+Markdown insertion preserves the preamble before the first level-two heading outside fenced code blocks. Lines starting with `##` inside backtick or tilde fences stay part of the example. JSON is a newest-first array of releases containing `version`, `commits` and `notes`. Each commit has `sha`, `short_sha`, `author`, `date` (author ISO date), `subject`, `body`, `type`, `section` and `text`. Notes carry short SHAs. Patches are never rendered. Use a separate output per format. Invalid JSON history leaves the file untouched.
 
 Custom output prepends one rendered Go text/template to any existing text. The root contains `.Version`, `.Commits` and `.Notes`. See [the sample](examples/release.tmpl) or use
 

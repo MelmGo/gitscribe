@@ -47,3 +47,32 @@ func TestPreambleWithoutHeading(t *testing.T) {
 		t.Fatal(string(b), err)
 	}
 }
+
+func TestMarkdownFencedPreamble(t *testing.T) {
+	const history = "## [1.0.0]\n\n- Original note\n"
+	for _, tt := range []struct {
+		name, example, history string
+	}{
+		{"backticks", "```markdown\n## Example\n```", history},
+		{"tildes", "~~~\n## Example\n~~~", history},
+		{"no previous release", "```\n## Example\n```", ""},
+		{"long fence", "  ~~~~\r\n~~~\r\n```\r\n## Example\r\n  ~~~~~  ", history},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			preamble := "# Changelog\n\n" + tt.example + "\n\nEnd of intro."
+			old := preamble
+			want := preamble + "\n\n## [2.0.0]\n"
+			if tt.history != "" {
+				old += "\n\n" + tt.history
+				want += "\n" + tt.history
+			}
+			got, err := Render(Offline("2.0.0", nil), "markdown", "", []byte(old))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != want {
+				t.Fatalf("got %q, want %q", got, want)
+			}
+		})
+	}
+}
