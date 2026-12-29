@@ -222,7 +222,7 @@ func TestJSONHistoryPreservesExtraFields(t *testing.T) {
 }
 
 func TestHTMLOpenersInReleaseNotes(t *testing.T) {
-	const history = "## [v1]\r\n<!-- preserved -->\r\n- old"
+	const history = "## [v1]\r\n<!-- preserved <style> -->\r\n- old"
 	const later = "\n### Other\n\n- visible (def)\n\n"
 	path := filepath.Join(t.TempDir(), "tpl")
 	if err := os.WriteFile(path, []byte("{{with index .Notes 0}}{{.Text}}|{{.Migration}}{{end}}"), 0600); err != nil {
@@ -235,6 +235,10 @@ func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 	}{
 		{"script at end of text", Offline("v2", []parser.Change{{Section: "Fixed", Text: "<script"}}),
 			"### Fixed\n\n- &lt;script ()\n"},
+		{"offline style", Offline("v2", []parser.Change{{Section: "Fixed", Text: "handle <style> <STYLE> <Style media=\"screen\">"}}),
+			"### Fixed\n\n- handle &lt;style> &lt;STYLE> &lt;Style media=\"screen\"> ()\n"},
+		{"llm style", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: "handle <STYLE> <style> <Style media=\"screen\">", Migration: "replace <Style media=\"screen\"> with <style-example>"}}},
+			"### Breaking\n\n- handle &lt;STYLE> &lt;style> &lt;Style media=\"screen\"> ()\n  - replace &lt;Style media=\"screen\"> with <style-example>\n"},
 		{"offline script", Offline("v2", []parser.Change{{Section: "Fixed", Text: "handle <script>"}}),
 			"### Fixed\n\n- handle &lt;script> ()\n"},
 		{"llm script", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: "handle <SCRIPT>", Migration: "replace <ScRiPt async> with <script-example>"}}},
@@ -266,27 +270,36 @@ func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 	}
 }
 
-func TestCommentOpenerInVersion(t *testing.T) {
-	const version = "1.2.0<!--"
-	const history = "## [1.1.0]\r\n<!-- preserved -->\r\n- old"
-	r := Release{Version: version, Notes: []llm.Note{{Section: "Added", Text: "new", SHAs: []string{"abc"}}}}
-	md, err := Render(r, "markdown", "", []byte("# Changelog\n\n"+history))
-	const want = "# Changelog\n\n## [1.2.0&lt;!--]\n\n### Added\n\n- new (abc)\n\n" + history
-	if err != nil || string(md) != want {
-		t.Errorf("markdown = %q, err = %v", md, err)
-	}
-	data, err := Render(r, "json", "", nil)
-	var releases []Release
-	if err != nil || json.Unmarshal(data, &releases) != nil || len(releases) != 1 || releases[0].Version != version {
-		t.Errorf("json = %s, err = %v", data, err)
-	}
-	path := filepath.Join(t.TempDir(), "tpl")
-	if err := os.WriteFile(path, []byte("{{.Version}}"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	custom, err := Render(r, "custom", path, nil)
-	if err != nil || string(custom) != version {
-		t.Errorf("custom = %q, err = %v", custom, err)
+func TestHTMLOpenersInVersion(t *testing.T) {
+	for _, tc := range []struct{ version, want string }{
+		{"1.2.0<!--", "1.2.0&lt;!--"},
+		{"1.2.0<style>", "1.2.0&lt;style>"},
+		{"1.2.0<STYLE>", "1.2.0&lt;STYLE>"},
+		{`1.2.0<Style media="screen">`, `1.2.0&lt;Style media="screen">`},
+	} {
+		t.Run(tc.version, func(t *testing.T) {
+			version := tc.version
+			const history = "## [1.1.0]\r\n<!-- preserved -->\r\n- old"
+			r := Release{Version: version, Notes: []llm.Note{{Section: "Added", Text: "new", SHAs: []string{"abc"}}}}
+			md, err := Render(r, "markdown", "", []byte("# Changelog\n\n"+history))
+			want := "# Changelog\n\n## [" + tc.want + "]\n\n### Added\n\n- new (abc)\n\n" + history
+			if err != nil || string(md) != want {
+				t.Errorf("markdown = %q, err = %v", md, err)
+			}
+			data, err := Render(r, "json", "", nil)
+			var releases []Release
+			if err != nil || json.Unmarshal(data, &releases) != nil || len(releases) != 1 || releases[0].Version != version {
+				t.Errorf("json = %s, err = %v", data, err)
+			}
+			path := filepath.Join(t.TempDir(), "tpl")
+			if err := os.WriteFile(path, []byte("{{.Version}}"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			custom, err := Render(r, "custom", path, nil)
+			if err != nil || string(custom) != version {
+				t.Errorf("custom = %q, err = %v", custom, err)
+			}
+		})
 	}
 }
 
