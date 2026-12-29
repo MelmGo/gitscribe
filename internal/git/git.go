@@ -52,7 +52,7 @@ func (l Local) History(ctx context.Context, from, to string, diff bool) ([]Commi
 	if from == "" {
 		b, err := l.command(ctx, "describe", "--tags", "--abbrev=0", end).Output()
 		if err == nil {
-			from = strings.TrimSpace(string(b))
+			from = "refs/tags/" + strings.TrimSpace(string(b))
 		} else if l.command(ctx, "cat-file", "-e", end).Run() != nil {
 			return nil, errors.New("cannot inspect history")
 		}

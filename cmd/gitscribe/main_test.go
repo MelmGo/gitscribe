@@ -81,6 +81,20 @@ func TestGitRanges(t *testing.T) {
 	}
 }
 
+func TestGenerateWithAutomaticTagNamedHEAD(t *testing.T) {
+	dir, g := repository(t)
+	g("tag", "HEAD")
+	g("commit", "--allow-empty", "-m", "fix: second")
+
+	var out bytes.Buffer
+	if err := run([]string{"generate", "--repo", dir, "--dry-run"}, &out, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if md := out.String(); !strings.Contains(md, "second") || strings.Contains(md, "first") {
+		t.Fatalf("expected only the second commit, got %q", md)
+	}
+}
+
 func TestShortSHAWithAbbrevDisabled(t *testing.T) {
 	dir, g := repository(t)
 	g("config", "core.abbrev", "no")
