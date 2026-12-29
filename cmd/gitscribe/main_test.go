@@ -575,6 +575,27 @@ func TestInvalidJSONReleaseLeavesFileUntouched(t *testing.T) {
 	}
 }
 
+func TestPnpmBranchLocksExcludedBeforeDiffLimit(t *testing.T) {
+	dir, g := repository(t)
+	if err := os.Mkdir(filepath.Join(dir, "nested"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	source := filepath.Join(dir, "server.js")
+	write(t, source, "const port = 3000;\n")
+	g("add", "server.js")
+	g("commit", "-m", "feat: configure server")
+
+	write(t, filepath.Join(dir, "pnpm-lock.feature-1.yaml"), strings.Repeat("root-pnpm-marker\n", 1000))
+	write(t, filepath.Join(dir, "nested", "pnpm-lock.feature!1.yaml"), strings.Repeat("nested-pnpm-marker\n", 1000))
+	write(t, source, "const port = 4000;\n")
+	g("add", "-f", ".")
+	g("commit", "-m", "feat: update server")
+
+	checkLLMRequest(t, dir,
+		[]string{"pnpm-lock.feature-1.yaml", "pnpm-lock.feature!1.yaml", "root-pnpm-marker", "nested-pnpm-marker"},
+		[]string{"server.js", "-const port = 3000;", "+const port = 4000;"})
+}
+
 func TestHiddenNpmLockExcludedBeforeDiffLimit(t *testing.T) {
 	dir, g := repository(t)
 	modules := filepath.Join(dir, "node_modules")
