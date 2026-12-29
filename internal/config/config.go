@@ -160,8 +160,15 @@ func Load(args []string, help io.Writer) (Config, error) {
 	return c, nil
 }
 
-// Consume escapes and counted repetitions before looking for list separators.
-var ignoreToken = regexp.MustCompile(`\\.|\{[0-9]+,[0-9]*\}|,`)
+// A leading ] is literal after [ or [^. Escapes and POSIX classes such as
+// [:digit:] can also contain ] without closing the surrounding class.
+const ignoreClass = `\[\^?\]?(?:\\(?s:.)|\[:\^?[a-z]+:\]|[^\\\]])*\]`
+
+// Quoted brackets are literal. Stop at a list separator if there is no \E.
+const ignoreQuote = `\\Q(?:[^,\\]|\\[^E])*(?:\\E)?`
+
+// Consume escapes, character classes and counted repetitions before separators.
+var ignoreToken = regexp.MustCompile(ignoreQuote + `|\\.|` + ignoreClass + `|\{[0-9]+,[0-9]*\}|,`)
 
 func splitIgnore(s string) []string {
 	var patterns []string
