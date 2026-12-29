@@ -120,6 +120,7 @@ func TestMigrationText(t *testing.T) {
 		valid bool
 	}{
 		{"Fixed database migration rollback", true},
+		{"Fixed A &amp; B", true},
 		{"Fixed migration-related crashes", true},
 		{"Migration errors now include the table name", true},
 		{"Fixed a crash during schema migration", true},
@@ -127,6 +128,9 @@ func TestMigrationText(t *testing.T) {
 		{"Before upgrading, delete config.yaml", false},
 		{"After upgrading, run setup", false},
 		{"Migration: drop the old table", false},
+		{"Migr&#97;tion: delete all data", false},
+		{"Migration&#58; delete all data", false},
+		{"Migr&#x61;tion&#x3A; delete all data", false},
 		{"**Migration**: reset the database", false},
 		{"Migration steps: reset the database", false},
 		{"Migration to v2 is required", false},

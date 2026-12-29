@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"html"
 	"io"
 	"net/http"
 	"regexp"
@@ -195,7 +196,11 @@ func validate(s string, changes []parser.Change) ([]Note, error) {
 	var notes []Note
 	for _, item := range result.Items {
 		n := Note{Text: strings.TrimSpace(item.Text), Migration: item.Migration}
-		if migrationText.MatchString(n.Text) || n.Text == "" || len(n.Text) > 1500 || strings.ContainsAny(item.Text+n.Migration, "\r\n\x00") || len(item.IDs) == 0 {
+		if n.Text == "" || len(n.Text) > 1500 || strings.ContainsAny(item.Text+n.Migration, "\r\n\x00") || len(item.IDs) == 0 {
+			return nil, invalid
+		}
+		decoded := html.UnescapeString(n.Text)
+		if migrationText.MatchString(n.Text) || (decoded != n.Text && migrationText.MatchString(decoded)) {
 			return nil, invalid
 		}
 		supported := n.Migration == ""
