@@ -28,7 +28,32 @@ func Offline(version string, changes []parser.Change) Release {
 	return r
 }
 
-var heading = regexp.MustCompile("(?m)^##[ \\t]+")
+var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
+
+func firstMarkdownHeading(src []byte) int {
+	var fence []byte
+	for rest := src; len(rest) > 0; {
+		line, next, _ := bytes.Cut(rest, []byte("\n"))
+		if fence == nil && (bytes.HasPrefix(line, []byte("## ")) || bytes.HasPrefix(line, []byte("##\t"))) {
+			return len(src) - len(rest)
+		}
+		rest = next
+		match := fenceLine.FindSubmatch(line)
+		if match == nil {
+			continue
+		}
+		marker, tail := match[1], match[2]
+		if fence == nil {
+			// Backtick fence info strings cannot contain backticks.
+			if marker[0] != '`' || !bytes.ContainsRune(tail, '`') {
+				fence = marker
+			}
+		} else if bytes.HasPrefix(marker, fence) && len(bytes.Trim(tail, " \t\r")) == 0 {
+			fence = nil
+		}
+	}
+	return -1
+}
 
 func Render(r Release, format, path string, old []byte) ([]byte, error) {
 	var b bytes.Buffer
@@ -60,10 +85,10 @@ func Render(r Release, format, path string, old []byte) ([]byte, error) {
 		if len(old) == 0 {
 			b.WriteString("# Changelog\n\n")
 		} else {
-			pos := heading.FindIndex(old)
-			if pos != nil {
-				b.Write(old[:pos[0]])
-				old = old[pos[0]:]
+			pos := firstMarkdownHeading(old)
+			if pos >= 0 {
+				b.Write(old[:pos])
+				old = old[pos:]
 			} else {
 				b.Write(old)
 				b.WriteString("\n\n")
