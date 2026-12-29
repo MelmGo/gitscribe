@@ -61,6 +61,11 @@ func TestMarkdownPreamble(t *testing.T) {
 		{"indented heading in fence", "~~~\n   ## Example\n~~~", history},
 		{"backticks", "```markdown\n## Example\n```", history},
 		{"tildes", "~~~\n## Example\n~~~", history},
+		{"HTML comment", "<!--\n## Example\n-->", history},
+		{"HTML comment without previous release", "<!--\n## Example\n-->", ""},
+		{"fence inside comment", "  <!--\n~~~\n## Example\n-->", history},
+		{"comment opener inside fence", "~~~\n<!--\n~~~", history},
+		{"single line comment", "<!-- Example -->", history},
 		{"no previous release", "```\n## Example\n```", ""},
 		{"long fence", "  ~~~~\r\n~~~\r\n```\r\n## Example\r\n  ~~~~~  ", history},
 	} {
