@@ -48,11 +48,17 @@ func TestPreambleWithoutHeading(t *testing.T) {
 	}
 }
 
-func TestMarkdownFencedPreamble(t *testing.T) {
+func TestMarkdownPreamble(t *testing.T) {
 	const history = "## [1.0.0]\n\n- Original note\n"
 	for _, tt := range []struct {
 		name, example, history string
 	}{
+		{"no indent", "Intro", history},
+		{"one space", "Intro", " " + history},
+		{"two spaces", "Intro", "  " + history},
+		{"three spaces", "Intro", "   " + history},
+		{"indented code", "    ## Example", history},
+		{"indented heading in fence", "~~~\n   ## Example\n~~~", history},
 		{"backticks", "```markdown\n## Example\n```", history},
 		{"tildes", "~~~\n## Example\n~~~", history},
 		{"no previous release", "```\n## Example\n```", ""},
