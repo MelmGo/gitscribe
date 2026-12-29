@@ -571,6 +571,34 @@ func TestGradleLocksExcludedFromLLMRequest(t *testing.T) {
 	g("add", "-f", ".")
 	g("commit", "-m", "feat: add entry point")
 
+	checkLLMRequest(t, dir,
+		[]string{"buildscript-gradle.lockfile", "runtimeClasspath.lockfile", "buildscript-marker", "runtime-marker"},
+		[]string{"main.kt", "+fun main() = Unit"})
+}
+
+func TestBundlerLocksExcludedFromLLMRequest(t *testing.T) {
+	dir, g := repository(t)
+	if err := os.Mkdir(filepath.Join(dir, "nested"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "server.rb"), "PORT = 3000\n")
+	g("add", "server.rb")
+	g("commit", "-m", "feat: configure server")
+
+	write(t, filepath.Join(dir, "gems.locked"), strings.Repeat("root-bundler-marker\n", 1000))
+	write(t, filepath.Join(dir, "nested", "gems.locked"), "nested-bundler-marker\n")
+	write(t, filepath.Join(dir, "gems.rb"), "gem 'rack'\n")
+	write(t, filepath.Join(dir, "server.rb"), "PORT = 4000\n")
+	g("add", "-f", ".")
+	g("commit", "-m", "feat: update server")
+
+	checkLLMRequest(t, dir,
+		[]string{"gems.locked", "root-bundler-marker", "nested-bundler-marker"},
+		[]string{"+gem 'rack'", "+PORT = 4000"})
+}
+
+func checkLLMRequest(t *testing.T, dir string, forbidden, required []string) {
+	t.Helper()
 	var called atomic.Bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		called.Store(true)
@@ -580,13 +608,15 @@ func TestGradleLocksExcludedFromLLMRequest(t *testing.T) {
 			return
 		}
 		request := string(body)
-		for _, excluded := range []string{"buildscript-gradle.lockfile", "runtimeClasspath.lockfile", "buildscript-marker", "runtime-marker"} {
+		for _, excluded := range forbidden {
 			if strings.Contains(request, excluded) {
 				t.Errorf("LLM request contains %q", excluded)
 			}
 		}
-		if !strings.Contains(request, "main.kt") || !strings.Contains(request, "+fun main() = Unit") {
-			t.Error("LLM request missing source change")
+		for _, change := range required {
+			if !strings.Contains(request, change) {
+				t.Errorf("LLM request missing %q", change)
+			}
 		}
 		fmt.Fprint(w, `{"choices":[{"message":{"content":"{\"items\":[{\"ids\":[0],\"text\":\"Add entry point\"}]}"}}]}`)
 	}))
