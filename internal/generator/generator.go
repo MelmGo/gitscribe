@@ -18,7 +18,7 @@ import (
 
 var errCredential = errors.New("refusing to output a credential")
 
-// JSON escaping can hide a literal key from the rendered byte check.
+// JSON escaping and template formatting can hide a literal key from the rendered byte check.
 func containsCredential(r renderer.Release, key string) bool {
 	contains := func(fields ...string) bool {
 		for _, field := range fields {
@@ -67,7 +67,7 @@ func Run(ctx context.Context, c config.Config, source git.Source, out, warnings 
 	for i := range changes {
 		changes[i].Diff = ""
 	}
-	if c.Format == "json" && key != "" && containsCredential(release, key) {
+	if (c.Format == "json" || c.Format == "custom") && key != "" && containsCredential(release, key) {
 		return errCredential
 	}
 	var old []byte
