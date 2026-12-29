@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 )
 
@@ -25,6 +26,61 @@ type Source interface {
 }
 
 type Local string
+
+// describe prints an annotated tag's embedded name even after its ref moves.
+// Match that name and the distance in <name>-<distance>-g<hash> to a live ref.
+func (l Local) describedTag(ctx context.Context, end, description string) (string, error) {
+	parts := regexp.MustCompile(`^(.+)-([0-9]+)-g[0-9a-f]+$`).FindStringSubmatch(description)
+	if parts == nil {
+		return "", errors.New("invalid Git description")
+	}
+	name, distance := parts[1], parts[2]
+	b, err := l.command(ctx, "for-each-ref", "--merged="+end, "--format=%(refname:strip=2)%00%(tag)", "refs/tags/").Output()
+	if err != nil {
+		return "", errors.New("cannot inspect Git tags")
+	}
+	var matches []string
+	for _, line := range strings.Split(string(b), "\n") {
+		ref, tag, _ := strings.Cut(line, "\x00")
+		if tag == "" {
+			tag = ref
+		}
+		if tag != name {
+			continue
+		}
+		start := "refs/tags/" + ref
+		count, err := l.command(ctx, "rev-list", "--count", start+".."+end, "--").Output()
+		if err == nil && strings.TrimSpace(string(count)) == distance {
+			matches = append(matches, start)
+		}
+	}
+	if len(matches) == 1 || (len(matches) > 0 && distance == "0") {
+		return matches[0], nil
+	}
+	if len(matches) > 1 {
+		// Equal distances on separate merge parents can identify different
+		// commits. Git's debug output lists the winning ref first.
+		cmd := l.command(ctx, "describe", "--tags", "--long", "--debug", end)
+		cmd.Env = append(cmd.Env, "LC_ALL=C")
+		var trace bytes.Buffer
+		cmd.Stderr = &trace
+		if err := cmd.Run(); err == nil {
+			for _, line := range strings.Split(trace.String(), "\n") {
+				fields := strings.Fields(line)
+				if len(fields) != 3 || fields[1] != distance || (fields[0] != "annotated" && fields[0] != "lightweight") {
+					continue
+				}
+				for _, match := range matches {
+					if match == "refs/tags/"+fields[2] {
+						return match, nil
+					}
+				}
+				break
+			}
+		}
+	}
+	return "", errors.New("cannot resolve described Git tag")
+}
 
 func (l Local) command(ctx context.Context, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", string(l), "-c", "core.fsmonitor=false"}, args...)...)
@@ -50,9 +106,12 @@ func (l Local) History(ctx context.Context, from, to string, diff bool) ([]Commi
 		return nil, e
 	}
 	if from == "" {
-		b, err := l.command(ctx, "describe", "--tags", "--abbrev=0", end).Output()
+		b, err := l.command(ctx, "describe", "--tags", "--long", end).Output()
 		if err == nil {
-			from = "refs/tags/" + strings.TrimSpace(string(b))
+			from, err = l.describedTag(ctx, end, strings.TrimSuffix(string(b), "\n"))
+			if err != nil {
+				return nil, err
+			}
 		} else if l.command(ctx, "cat-file", "-e", end).Run() != nil {
 			return nil, errors.New("cannot inspect history")
 		}
