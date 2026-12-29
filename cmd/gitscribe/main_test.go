@@ -81,6 +81,41 @@ func TestGitRanges(t *testing.T) {
 	}
 }
 
+func TestShortSHAWithAbbrevDisabled(t *testing.T) {
+	dir, g := repository(t)
+	g("config", "core.abbrev", "no")
+	sha := g("rev-parse", "HEAD")
+	generate := func(format string) string {
+		t.Helper()
+		var out bytes.Buffer
+		args := []string{"generate", "--repo", dir, "--format", format, "--dry-run"}
+		if err := run(args, &out, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+
+	var releases []struct {
+		Commits []git.Commit `json:"commits"`
+	}
+	if err := json.Unmarshal([]byte(generate("json")), &releases); err != nil {
+		t.Fatal(err)
+	}
+	if len(releases) != 1 || len(releases[0].Commits) != 1 {
+		t.Fatalf("unexpected releases: %+v", releases)
+	}
+	c := releases[0].Commits[0]
+	if c.SHA != sha || c.Short == "" || len(c.Short) >= len(sha) || !strings.HasPrefix(sha, c.Short) {
+		t.Fatalf("expected full and abbreviated hashes for %s, got %q and %q", sha, c.SHA, c.Short)
+	}
+	if md := generate("markdown"); !strings.Contains(md, "("+c.Short+")") {
+		t.Fatalf("missing short SHA in Markdown: %s", md)
+	}
+	if got := g("config", "--local", "--get", "core.abbrev"); got != "no" {
+		t.Fatalf("core.abbrev changed to %q", got)
+	}
+}
+
 func TestCLI(t *testing.T) {
 	dir, g := repository(t)
 	output := filepath.Join(dir, "CHANGELOG.md")
