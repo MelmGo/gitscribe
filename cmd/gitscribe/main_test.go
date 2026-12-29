@@ -906,6 +906,9 @@ func TestUpgradeNotes(t *testing.T) {
 	}{
 		{"Before upgrading, delete config.yaml", true},
 		{"After upgrading, run setup", true},
+		{"Run all pending migrations before deploying", true},
+		{"Apply any outstanding migrations", true},
+		{"Fixed handling of all pending migrations", false},
 		{"**Run** the database migration before upgrading", true},
 		{"<strong>Run</strong> migrations before deploying", true},
 		{"Fixed <strong>database migrations</strong>", false},
