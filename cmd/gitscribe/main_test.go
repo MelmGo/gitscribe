@@ -443,3 +443,22 @@ func TestSwiftLocksExcludedBeforeDiffLimit(t *testing.T) {
 		t.Errorf("got %d diff bytes, want %d", len(diff), git.DiffLimit)
 	}
 }
+
+func TestInvalidJSONReleaseLeavesFileUntouched(t *testing.T) {
+	dir, _ := repository(t)
+	output := filepath.Join(dir, "releases.json")
+	const old = "[\r\n  {\"version\":\"v1\"}, 42\r\n]\r\n"
+	write(t, output, old)
+	args := []string{"generate", "--repo", dir, "--format", "json", "--ai=false", "--output", output}
+	var out, warn bytes.Buffer
+	if err := run(args, &out, &warn); err == nil {
+		t.Fatal("accepted invalid release history")
+	}
+	after, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != old {
+		t.Fatalf("history changed to %q", after)
+	}
+}
