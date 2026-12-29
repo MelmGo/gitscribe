@@ -405,3 +405,41 @@ func checkCredentialRefusal(t *testing.T, g func(...string) string, key string, 
 		})
 	}
 }
+
+func TestSwiftLocksExcludedBeforeDiffLimit(t *testing.T) {
+	dir, g := repository(t)
+	app := filepath.Join(dir, "ios", "App")
+	if err := os.MkdirAll(app, 0700); err != nil {
+		t.Fatal(err)
+	}
+	source := filepath.Join(app, "main.swift")
+	write(t, source, "let enabled = false\n")
+	g("add", "-f", ".")
+	g("commit", "-m", "feat: add Swift app")
+
+	write(t, filepath.Join(dir, "Package.resolved"), strings.Repeat("root-pin\n", 1000))
+	write(t, filepath.Join(app, "Package.resolved"), strings.Repeat("nested-pin\n", 1000))
+	write(t, source, "let enabled = true\n"+strings.Repeat("// padding\n", 1000))
+	g("add", "-f", ".")
+	g("commit", "-m", "feat: enable app")
+
+	commits, err := git.Local(dir).History(context.Background(), "HEAD^", "HEAD", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(commits) != 1 {
+		t.Fatalf("got %d commits, want 1", len(commits))
+	}
+	diff := commits[0].Diff
+	for _, excluded := range []string{"Package.resolved", "root-pin", "nested-pin"} {
+		if strings.Contains(diff, excluded) {
+			t.Errorf("diff contains %q", excluded)
+		}
+	}
+	if !strings.Contains(diff, "ios/App/main.swift") || !strings.Contains(diff, "+let enabled = true") {
+		t.Error("missing Swift source change")
+	}
+	if len(diff) != git.DiffLimit {
+		t.Errorf("got %d diff bytes, want %d", len(diff), git.DiffLimit)
+	}
+}
