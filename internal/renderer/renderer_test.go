@@ -56,6 +56,9 @@ func TestMarkdownPreamble(t *testing.T) {
 	for _, tt := range []struct {
 		name, example, history string
 	}{
+		{"unclosed backticks", "Intro", "```md\n## Example\ncode"},
+		{"unclosed tildes after closed fence", "```\ncode\n```", "  ~~~\r\n## Example\r\n"},
+		{"closed tildes without release", "~~~\n## Example\n~~~", ""},
 		{"two Setext releases", "Intro", setext + earlier},
 		{"Setext before ATX", "Intro", setext + "## [0.9.0]\n"},
 		{"ATX before Setext", "Intro", history + "\n" + earlier},
