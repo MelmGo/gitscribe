@@ -909,6 +909,11 @@ func TestUpgradeNotes(t *testing.T) {
 	}{
 		{"Before upgrading, delete config.yaml", true},
 		{"After upgrading, run setup", true},
+		{"drizzle-kit push", true},
+		{"npx drizzle-kit push", true},
+		{"Run drizzle-kit push", true},
+		{"Run `npx drizzle-kit push` before deploying", true},
+		{"Fixed a crash in drizzle-kit push", false},
 		{"goose up", true},
 		{"Run goose up", true},
 		{"Execute goose up", true},
