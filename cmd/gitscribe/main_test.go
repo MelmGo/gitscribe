@@ -664,3 +664,41 @@ func TestGitLogEncoding(t *testing.T) {
 		t.Errorf("unexpected commit: %+v", c)
 	}
 }
+
+func TestAIRootDiffWithShowRootDisabled(t *testing.T) {
+	dir, g := repository(t)
+	g("config", "log.showRoot", "false")
+	write(t, filepath.Join(dir, "go.sum"), strings.Repeat("lock-marker\n", 1000))
+	write(t, filepath.Join(dir, "main.go"), "package main\n"+strings.Repeat("// padding\n", 1000)+"// beyond-limit\n")
+	g("add", "-f", "go.sum", "main.go")
+	g("commit", "--amend", "--no-edit")
+
+	var called atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called.Store(true)
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		request := string(body)
+		if !strings.Contains(request, "+package main") {
+			t.Error("LLM request missing root commit change")
+		}
+		for _, excluded := range []string{"go.sum", "lock-marker", "beyond-limit"} {
+			if strings.Contains(request, excluded) {
+				t.Errorf("LLM request contains %q", excluded)
+			}
+		}
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"{\"items\":[{\"ids\":[0],\"text\":\"Add main package\"}]}"}}]}`)
+	}))
+	defer srv.Close()
+	t.Setenv("GITSCRIBE_LLM_API_KEY", "")
+	args := []string{"generate", "--repo", dir, "--dry-run", "--ai", "--include-diff", "--llm-base-url", srv.URL}
+	if err := run(args, io.Discard, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if !called.Load() {
+		t.Fatal("expected an LLM request")
+	}
+}
