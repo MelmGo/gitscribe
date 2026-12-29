@@ -315,3 +315,40 @@ func TestDiffFromSubdirectoryExcludesRepositoryLocks(t *testing.T) {
 		t.Errorf("got %d diff bytes, want %d", len(diff), git.DiffLimit)
 	}
 }
+
+func TestSpanishMigration(t *testing.T) {
+	dir, g := repository(t)
+	g("commit", "--allow-empty", "-m", "feat!: replace API", "-m", "Migration: use la API nueva")
+	args := []string{"generate", "--repo", dir, "--dry-run", "--lang", "es"}
+	var offline, stderr bytes.Buffer
+	if err := run(append(args, "--ai=false"), &offline, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, text, migration string
+		fallback              bool
+	}{
+		{"invented", "Migración: elimine la configuración anterior", "", true},
+		{"description", "Se actualizó la API", "", false},
+		{"confirmed", "Se actualizó la API", "Migration: use la API nueva", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				content := fmt.Sprintf(`{"items":[{"ids":[0],"text":%q,"migration":%q},{"ids":[1],"text":"Primera función"}]}`, tc.text, tc.migration)
+				json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": content}}}})
+			}))
+			defer srv.Close()
+			var out, warn bytes.Buffer
+			if err := run(append(args, "--ai", "--llm-base-url", srv.URL), &out, &warn); err != nil {
+				t.Fatal(err)
+			}
+			if tc.fallback {
+				if !strings.Contains(warn.String(), "warning") || out.String() != offline.String() || strings.Contains(out.String(), tc.text) {
+					t.Fatal(out.String(), warn.String())
+				}
+			} else if warn.Len() != 0 || !strings.Contains(out.String(), tc.text) || !strings.Contains(out.String(), tc.migration) {
+				t.Fatal(out.String(), warn.String())
+			}
+		})
+	}
+}
