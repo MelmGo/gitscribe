@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"iter"
 	"regexp"
 	"strings"
 
@@ -59,28 +60,40 @@ next:
 
 var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 
+// BodyLines returns commit body lines outside Markdown code fences.
+func BodyLines(body string) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		rest := body
+		var fence string
+		for rest != "" {
+			line, next, newline := strings.Cut(rest, "\n")
+			rest = next
+			if newline {
+				line = strings.TrimSuffix(line, "\r")
+			}
+			if m := fenceLine.FindStringSubmatch(line); m != nil {
+				marker, tail := m[1], m[2]
+				if fence == "" {
+					if marker[0] != '`' || !strings.Contains(tail, "`") {
+						fence = marker
+					}
+				} else if strings.HasPrefix(marker, fence) && strings.Trim(tail, " \t\r") == "" {
+					fence = ""
+				}
+				continue
+			}
+			if fence == "" && !yield(line) {
+				return
+			}
+		}
+	}
+}
+
 // BreakingFooter returns the first nonempty description and whether any
 // breaking marker occurs outside fenced code, even one without a description.
 func BreakingFooter(body string) (string, bool) {
-	var fence string
 	found := false
-	for body != "" {
-		var line string
-		line, body, _ = strings.Cut(body, "\n")
-		if m := fenceLine.FindStringSubmatch(line); m != nil {
-			marker, tail := m[1], m[2]
-			if fence == "" {
-				if marker[0] != '`' || !strings.Contains(tail, "`") {
-					fence = marker
-				}
-			} else if strings.HasPrefix(marker, fence) && strings.Trim(tail, " \t\r") == "" {
-				fence = ""
-			}
-			continue
-		}
-		if fence != "" {
-			continue
-		}
+	for line := range BodyLines(body) {
 		if prefix := breaking.FindString(line); prefix != "" {
 			found = true
 			if description := strings.TrimSpace(line[len(prefix):]); description != "" {

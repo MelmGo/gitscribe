@@ -403,7 +403,7 @@ func TestDiffFromSubdirectoryExcludesRepositoryLocks(t *testing.T) {
 
 func TestMigrationNotes(t *testing.T) {
 	dir, g := repository(t)
-	g("commit", "--allow-empty", "-m", "feat!: replace API", "-m", "Migration: use la API nueva")
+	g("commit", "--allow-empty", "-m", "feat!: update API", "-m", "~~~sql\nMigration: drop old table\n~~~\nMigration: use la API nueva")
 	args := []string{"generate", "--repo", dir, "--dry-run", "--lang", "es"}
 	var offline, stderr bytes.Buffer
 	if err := run(append(args, "--ai=false"), &offline, &stderr); err != nil {
@@ -416,6 +416,7 @@ func TestMigrationNotes(t *testing.T) {
 		{"invented", "Migración: elimine la configuración anterior", "", true},
 		{"database fix", "Fixed database migration rollback", "", false},
 		{"description", "Se actualizó la API", "", false},
+		{"code example", "Se actualizó la API", "Migration: drop old table", true},
 		{"confirmed", "Se actualizó la API", "Migration: use la API nueva", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -429,7 +430,7 @@ func TestMigrationNotes(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.fallback {
-				if !strings.Contains(warn.String(), "warning") || out.String() != offline.String() || strings.Contains(out.String(), tc.text) {
+				if !strings.Contains(warn.String(), "warning") || out.String() != offline.String() || strings.Contains(out.String(), tc.text) || strings.Contains(out.String(), "Migration: drop old table") {
 					t.Fatal(out.String(), warn.String())
 				}
 			} else if warn.Len() != 0 || !strings.Contains(out.String(), tc.text) || !strings.Contains(out.String(), tc.migration) {
