@@ -932,6 +932,12 @@ func TestUpgradeNotes(t *testing.T) {
 	}{
 		{"Before upgrading, delete config.yaml", true},
 		{"After upgrading, run setup", true},
+		{"prisma db push", true},
+		{"npx prisma db push", true},
+		{"Run npx prisma db push", true},
+		{"Execute `prisma db push` before deploying", true},
+		{"Fixed Prisma configuration", false},
+		{"Fixed a crash in `prisma db push`", false},
 		{"drizzle-kit push", true},
 		{"npx drizzle-kit push", true},
 		{"Run drizzle-kit push", true},
