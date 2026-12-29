@@ -1016,3 +1016,21 @@ func TestOfflineBreakingFences(t *testing.T) {
 		t.Fatal(out.String())
 	}
 }
+
+func TestJuliaManifestsExcludedFromLLMRequest(t *testing.T) {
+	dir, g := repository(t)
+	for _, subdir := range []string{"app", "src"} {
+		if err := os.Mkdir(filepath.Join(dir, subdir), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, filepath.Join(dir, "Manifest.toml"), strings.Repeat("root-julia-marker\n", 1000))
+	write(t, filepath.Join(dir, "app", "Manifest-v1.11.toml"), "nested-julia-marker\n")
+	write(t, filepath.Join(dir, "src", "main.jl"), "println(:julia_source_marker)\n")
+	g("add", "-f", ".")
+	g("commit", "-m", "feat: add Julia entry point")
+
+	checkLLMRequest(t, dir,
+		[]string{"Manifest.toml", "Manifest-v1.11.toml", "root-julia-marker", "nested-julia-marker"},
+		[]string{"src/main.jl", "+println(:julia_source_marker)"})
+}
