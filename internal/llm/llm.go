@@ -52,6 +52,8 @@ var migrationText = regexp.MustCompile(`(?i)\b(migrate|migrating|upgrade\s+instr
 	`(^|[^\pL\pM\pN])(migraci(ó|o\x{301}?)n(es)?|migr(ar|a|ad|e|en)|instrucciones\s+de\s+actualizaci(ó|o\x{301}?)n)($|[^\pL\pM\pN])`)
 var emphasizedWord = regexp.MustCompile(`[*_]+([\pL\pM\pN]+)[*_]+`)
 var inlineLink = inlineLinkPattern()
+var inlineHTMLTag = regexp.MustCompile(`</?[a-zA-Z][a-zA-Z0-9-]*(?:\s+(?:[^<>"']|"[^"]*"|'[^']*')*)?/?>`)
+var htmlBreak = regexp.MustCompile(`(?i)^<br[\s/>]`)
 var invalid = errors.New("invalid AI response")
 
 func inlineLinkPattern() *regexp.Regexp {
@@ -70,7 +72,16 @@ func hasMigrationText(text string) bool {
 		return true
 	}
 	visible := inlineLink.ReplaceAllString(text, "$1")
-	return visible != text && matchesMigrationText(visible)
+	if visible != text && matchesMigrationText(visible) {
+		return true
+	}
+	plain := inlineHTMLTag.ReplaceAllStringFunc(visible, func(tag string) string {
+		if htmlBreak.MatchString(tag) {
+			return " "
+		}
+		return ""
+	})
+	return plain != visible && matchesMigrationText(plain)
 }
 
 func matchesMigrationText(text string) bool {
