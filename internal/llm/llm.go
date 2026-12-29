@@ -197,8 +197,9 @@ func validate(s string, changes []parser.Change) ([]Note, error) {
 			}
 			n.Section = x.Section
 			n.SHAs = append(n.SHAs, x.Short)
-			if x.Section == "Breaking" && strings.HasPrefix(n.Migration, "Migration: ") && strings.Contains("\n"+x.Body+"\n", "\n"+n.Migration+"\n") {
-				supported = true
+			if !supported && x.Section == "Breaking" && strings.HasPrefix(n.Migration, "Migration: ") {
+				body := strings.ReplaceAll(x.Body, "\r\n", "\n")
+				supported = strings.Contains("\n"+body+"\n", "\n"+n.Migration+"\n")
 			}
 		}
 		if !supported {
