@@ -87,3 +87,25 @@ func TestMarkdownPreamble(t *testing.T) {
 		})
 	}
 }
+
+func TestMarkdownLeadingBOM(t *testing.T) {
+	const bom = "\uFEFF"
+	const first = "## [1.0.0]\n\n- Original note\n"
+	for _, tt := range []struct {
+		name, history string
+	}{
+		{"one release", first},
+		{"multiple releases", first + "\n## [0.9.0]\n\n- Earlier note"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Render(Offline("2.0.0", nil), "markdown", "", []byte(bom+tt.history))
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := bom + "## [2.0.0]\n\n" + tt.history
+			if string(got) != want {
+				t.Fatalf("got %q, want %q", got, want)
+			}
+		})
+	}
+}
