@@ -49,17 +49,25 @@ var setextUnderline = regexp.MustCompile(`^ {0,3}-+[ \t]*\r?$`)
 var commentStart = regexp.MustCompile(`^ {0,3}<!--`)
 var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 
-func markdownInsertionPoint(src []byte) int {
-	var fence []byte
-	fenceStart := -1
-	commentOffset := -1
+func frontMatterEnd(src []byte) int {
 	rest := bytes.TrimPrefix(src, []byte("\uFEFF"))
 	if match := yamlFrontMatter.FindSubmatch(rest); match != nil {
 		// A release heading and bullet list can also parse as a YAML sequence.
 		var doc yaml.Node
 		if yaml.Unmarshal(match[1], &doc) == nil && len(doc.Content) > 0 && doc.Content[0].Kind == yaml.MappingNode {
-			rest = rest[len(match[0]):]
+			return len(src) - len(rest) + len(match[0])
 		}
+	}
+	return 0
+}
+
+func markdownInsertionPoint(src []byte, start int) int {
+	var fence []byte
+	fenceStart := -1
+	commentOffset := -1
+	rest := src[start:]
+	if start == 0 {
+		rest = bytes.TrimPrefix(src, []byte("\uFEFF"))
 	}
 	for len(rest) > 0 {
 		line, next, _ := bytes.Cut(rest, []byte("\n"))
@@ -146,8 +154,16 @@ func Render(r Release, format, path string, old []byte) ([]byte, error) {
 		if len(old) == 0 {
 			b.WriteString("# Changelog\n\n")
 		} else {
-			pos := markdownInsertionPoint(old)
-			if pos >= 0 {
+			end := frontMatterEnd(old)
+			pos := markdownInsertionPoint(old, end)
+			if end > 0 && (pos == end || end == len(old)) {
+				b.Write(old[:end])
+				if old[end-1] != '\n' {
+					b.WriteByte('\n')
+				}
+				b.WriteByte('\n')
+				old = old[end:]
+			} else if pos >= 0 {
 				b.Write(old[:pos])
 				old = old[pos:]
 			} else {
