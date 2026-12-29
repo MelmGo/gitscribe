@@ -147,3 +147,25 @@ func TestMigrationText(t *testing.T) {
 		})
 	}
 }
+
+func TestMigrationFences(t *testing.T) {
+	const migration = "Migration: drop old table"
+	const response = `{"items":[{"ids":[0],"text":"Updated API","migration":"` + migration + `"}]}`
+	for _, tc := range []struct {
+		body  string
+		valid bool
+	}{
+		{"```sql\n" + migration + "\n```", false},
+		{"~~~sql\r\n" + migration + "\r\n~~~", false},
+		{"  ````\n```\n" + migration, false},
+		{"~~~\n```\n" + migration, false},
+		{"```sql\r\nexample\r\n```\r\n" + migration + "\r\n", true},
+		{"~~~\n" + migration + "\n~~~~\n" + migration, true},
+		{migration + "\n```", true},
+	} {
+		changes := parser.Parse([]git.Commit{{Subject: "feat!: update API", Body: tc.body}}, nil)
+		if _, err := validate(response, changes); (err == nil) != tc.valid {
+			t.Errorf("body %q: want valid=%t, got err=%v", tc.body, tc.valid, err)
+		}
+	}
+}
