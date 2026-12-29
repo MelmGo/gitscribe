@@ -352,7 +352,7 @@ func TestDiffFromSubdirectoryExcludesRepositoryLocks(t *testing.T) {
 	}
 }
 
-func TestSpanishMigration(t *testing.T) {
+func TestMigrationNotes(t *testing.T) {
 	dir, g := repository(t)
 	g("commit", "--allow-empty", "-m", "feat!: replace API", "-m", "Migration: use la API nueva")
 	args := []string{"generate", "--repo", dir, "--dry-run", "--lang", "es"}
@@ -365,6 +365,7 @@ func TestSpanishMigration(t *testing.T) {
 		fallback              bool
 	}{
 		{"invented", "Migración: elimine la configuración anterior", "", true},
+		{"database fix", "Fixed database migration rollback", "", false},
 		{"description", "Se actualizó la API", "", false},
 		{"confirmed", "Se actualizó la API", "Migration: use la API nueva", false},
 	} {
