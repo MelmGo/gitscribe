@@ -142,14 +142,14 @@ func TestSecurityAndFallback(t *testing.T) {
 	write(t, filepath.Join(dir, ".gitscribe.yaml"), "ai: true\nllm_base_url: "+srv.URL)
 	args := []string{"generate", "--repo", dir, "--dry-run"}
 	var out, warn bytes.Buffer
-	if e := run(args, &out, &warn); e != nil {
+	if e := run(append(args, "--ai=false"), &out, &warn); e != nil {
 		t.Fatal(e)
 	}
 	offline := out.String()
 	if !strings.Contains(offline, "first") || !strings.Contains(offline, "second") || !strings.Contains(offline, "third") {
 		t.Fatal(offline)
 	}
-	if e := run(append(args, "--ai"), &out, &warn); e == nil || calls.Load() != 0 {
+	if calls.Load() != 0 {
 		t.Fatal("unauthorized request")
 	}
 	for _, want := range []int32{2, 3, 4} {
@@ -177,5 +177,67 @@ func TestGenerateHelp(t *testing.T) {
 	var out, help bytes.Buffer
 	if err := run([]string{"generate", "--help"}, &out, &help); err != nil || !strings.Contains(help.String(), "Usage: gitscribe generate [flags]") || !strings.Contains(help.String(), "-dry-run") {
 		t.Fatal(err, help.String())
+	}
+}
+
+func TestRepositoryAI(t *testing.T) {
+	dir, gitCommand := repository(t)
+	t.Setenv("GITSCRIBE_LLM_API_KEY", "inherited-secret")
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.Header.Values("Authorization") != nil {
+			t.Error("unexpected Authorization")
+		}
+		switch r.URL.Path {
+		case "/v1/chat/completions":
+			fmt.Fprint(w, `{"choices":[{"message":{"content":"{\"items\":[{\"ids\":[0],\"text\":\"Local rewrite\"}]}"}}]}`)
+		case "/redirect/v1/chat/completions":
+			http.Redirect(w, r, "/unexpected", http.StatusTemporaryRedirect)
+		default:
+			t.Error("unexpected request", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+	path := filepath.Join(dir, ".gitscribe.yaml")
+	args := []string{"generate", "--repo", dir, "--dry-run"}
+	var out, warn bytes.Buffer
+	write(t, path, "ai: true\nllm_base_url: "+srv.URL)
+	for _, extra := range [][]string{nil, {"--ai"}} {
+		out.Reset()
+		if err := run(append(args, extra...), &out, &warn); err != nil || !strings.Contains(out.String(), "Local rewrite") || warn.Len() != 0 {
+			t.Fatal(err, out.String(), warn.String())
+		}
+	}
+	write(t, path, "ai: true\nllm_base_url: "+srv.URL+"/redirect")
+	if err := run(args, &out, &warn); err != nil || calls.Load() != 3 || !strings.Contains(warn.String(), "warning") {
+		t.Fatal(err, calls.Load(), warn.String())
+	}
+	// A credential in commit metadata must also stay out of the request body.
+	gitCommand("commit", "--allow-empty", "-m", "fix: cleanup", "-m", "inherited-secret")
+	write(t, path, "ai: true\nllm_base_url: "+srv.URL)
+	warn.Reset()
+	if err := run(args, &out, &warn); err != nil || calls.Load() != 3 || !strings.Contains(warn.String(), "warning") {
+		t.Fatal(err, calls.Load(), warn.String())
+	}
+}
+
+type forbiddenTransport struct{ t *testing.T }
+
+func (f forbiddenTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	f.t.Error("unexpected external request")
+	return nil, fmt.Errorf("unexpected request")
+}
+
+func TestRepositoryCannotEnableRemoteAI(t *testing.T) {
+	old := http.DefaultTransport
+	http.DefaultTransport = forbiddenTransport{t}
+	defer func() { http.DefaultTransport = old }()
+	dir, _ := repository(t)
+	for _, setting := range []string{"", "llm_base_url: https://localhost.example.org", "llm_base_url: http://127.0.0.1.example.org"} {
+		write(t, filepath.Join(dir, ".gitscribe.yaml"), "ai: true\n"+setting)
+		if err := run([]string{"generate", "--repo", dir, "--dry-run"}, &bytes.Buffer{}, &bytes.Buffer{}); err == nil {
+			t.Fatal("accepted remote AI", setting)
+		}
 	}
 }

@@ -24,7 +24,10 @@ func Run(ctx context.Context, c config.Config, source git.Source, out, warnings 
 	release := renderer.Offline(c.Version, changes)
 	key := os.Getenv("GITSCRIBE_LLM_API_KEY")
 	if c.AI && len(changes) > 0 {
-		client := llm.Client{BaseURL: c.BaseURL, Model: c.Model, Lang: c.Lang, Key: key}
+		client := llm.Client{
+			BaseURL: c.BaseURL, Model: c.Model, Lang: c.Lang,
+			Key: key, OmitAuthorization: !c.AllowAPIKey,
+		}
 		notes, err := client.Summarize(ctx, changes)
 		if err != nil {
 			io.WriteString(warnings, "warning: AI failed, using offline changelog\n")

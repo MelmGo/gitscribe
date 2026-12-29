@@ -27,7 +27,7 @@ func TestPrecedence(t *testing.T) {
 		t.Fatal(c)
 	}
 	write("ai: true\ninclude_diff: true\ndry_run: true\nfrom: tag\nignore: ['abc','x{1,3}']\nllm_model: file\nllm_base_url: http://untrusted.invalid\n")
-	t.Setenv("GITSCRIBE_AI", "true")
+	t.Setenv("GITSCRIBE_AI", "false")
 	if c := load(); c.AI || !c.Diff || !c.DryRun || c.Model != "file" || len(c.Ignore) != 2 {
 		t.Fatal(c)
 	}
@@ -59,4 +59,34 @@ func TestMain(m *testing.M) {
 		}
 	}
 	os.Exit(m.Run())
+}
+
+func TestAIConsent(t *testing.T) {
+	dir := t.TempDir()
+	args := []string{"--repo", dir}
+	load := func(extra ...string) Config {
+		t.Helper()
+		c, err := Load(append(args, extra...), io.Discard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".gitscribe.yaml"), []byte("ai: false"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GITSCRIBE_AI", "true")
+	if c := load(); !c.AI || !c.AllowAPIKey {
+		t.Fatal(c)
+	}
+	if load("--ai=false").AI {
+		t.Fatal("CLI disable ignored")
+	}
+	t.Setenv("GITSCRIBE_AI", "invalid")
+	if _, err := Load(args, io.Discard); err == nil {
+		t.Fatal("invalid AI boolean accepted")
+	}
+	if !load("--ai").AI {
+		t.Fatal("CLI enable ignored")
+	}
 }
