@@ -534,3 +534,29 @@ func TestGradleLocksExcludedFromLLMRequest(t *testing.T) {
 		t.Fatal("expected an LLM request")
 	}
 }
+
+func TestBreakingDescriptionOnHTTPFailure(t *testing.T) {
+	dir, g := repository(t)
+	g("commit", "--allow-empty", "-m", "feat: update API", "-m", "BREAKING CHANGE: remove /v1 endpoint")
+	var called atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called.Store(true)
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+	t.Setenv("GITSCRIBE_LLM_API_KEY", "")
+	args := []string{"generate", "--repo", dir, "--dry-run", "--llm-base-url", srv.URL}
+	var offline, fallback, warn bytes.Buffer
+	if err := run(append(args, "--ai=false"), &offline, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(offline.String(), "### Breaking\n\n- update API — remove /v1 endpoint (") {
+		t.Fatal(offline.String())
+	}
+	if err := run(append(args, "--ai"), &fallback, &warn); err != nil {
+		t.Fatal(err)
+	}
+	if !called.Load() || !strings.Contains(warn.String(), "warning") || fallback.String() != offline.String() {
+		t.Fatalf("called=%t, warning=%q, output=%q", called.Load(), warn.String(), fallback.String())
+	}
+}

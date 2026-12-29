@@ -257,3 +257,22 @@ func TestCommentOpenerInVersion(t *testing.T) {
 		t.Errorf("custom = %q, err = %v", custom, err)
 	}
 }
+
+func TestOfflineBreakingDescription(t *testing.T) {
+	for _, tc := range []struct{ body, want string }{
+		{"details\nBREAKING-CHANGE: remove /v1 endpoint  \r\nMore details", "update API — remove /v1 endpoint"},
+		{"BREAKING CHANGE: update API", "update API"},
+		{"BREAKING CHANGE: feat: update API", "update API"},
+		{"BREAKING CHANGE:  \nBREAKING-CHANGE: remove /v1 endpoint", "update API — remove /v1 endpoint"},
+		{"BREAKING CHANGE:  \nMore details", "update API"},
+		{"", "update API"},
+	} {
+		change := parser.Change{Section: "Breaking", Text: "update API"}
+		change.Subject = "feat: update API"
+		change.Body = tc.body
+		note := Offline("v2", []parser.Change{change}).Notes[0]
+		if note.Text != tc.want || note.Migration != "" {
+			t.Errorf("body %q: got %+v, want %q without migration", tc.body, note, tc.want)
+		}
+	}
+}
