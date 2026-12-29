@@ -146,7 +146,7 @@ func Load(args []string, help io.Writer) (Config, error) {
 		}
 	}
 	if _, ok := env("ignore"); ok || cli["ignore"] || patterns == nil {
-		patterns = strings.Split(ignore, ",")
+		patterns = splitIgnore(ignore)
 	}
 	for _, p := range patterns {
 		if p != "" {
@@ -158,4 +158,19 @@ func Load(args []string, help io.Writer) (Config, error) {
 		}
 	}
 	return c, nil
+}
+
+// Consume escapes and counted repetitions before looking for list separators.
+var ignoreToken = regexp.MustCompile(`\\.|\{[0-9]+,[0-9]*\}|,`)
+
+func splitIgnore(s string) []string {
+	var patterns []string
+	start := 0
+	for _, token := range ignoreToken.FindAllStringIndex(s, -1) {
+		if s[token[0]] == ',' {
+			patterns = append(patterns, s[start:token[0]])
+			start = token[1]
+		}
+	}
+	return append(patterns, s[start:])
 }

@@ -49,6 +49,8 @@ Explicit CLI values win over environment values, then `.gitscribe.yaml`, then de
 | `--llm-model` | GITSCRIBE_LLM_MODEL | llm_model | gpt-4o-mini |
 | none | GITSCRIBE_LLM_API_KEY | forbidden | unset, optional bearer credential |
 
+For `--ignore`, `GITSCRIBE_IGNORE` and YAML strings, commas separate patterns except inside counted repetitions such as `{1,3}` and `{2,}` or when escaped as `\,`. Spaces are preserved and empty entries are skipped. Each YAML list item is a separate regex. For example, `--ignore '^Merge ,^release-[0-9]{1,3}$'` is equivalent to `ignore: ['^Merge ', '^release-[0-9]{1,3}$']`.
+
 GitScribe looks once for the YAML file in the CLI or environment repo directory, otherwise the current directory. A YAML repo value can select the working tree when neither higher level selected one. Relative paths, including output and template, are relative to the calling directory. Review repository configuration and templates before use, particularly file paths, the selected history and patch settings.
 
 ```yaml

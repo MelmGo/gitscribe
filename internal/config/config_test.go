@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/MelmGo/gitscribe/internal/git"
+	"github.com/MelmGo/gitscribe/internal/parser"
 )
 
 func TestPrecedence(t *testing.T) {
@@ -88,5 +91,46 @@ func TestAIConsent(t *testing.T) {
 	}
 	if !load("--ai").AI {
 		t.Fatal("CLI enable ignored")
+	}
+}
+
+func TestIgnoreSources(t *testing.T) {
+	const patterns = "^Merge ,^release-[0-9]{1,3}$"
+	commits := []git.Commit{
+		{Subject: "Merge branch"}, {Subject: "release-123"},
+		{Subject: "release-1234"}, {Subject: "feat: search"},
+	}
+	for _, tc := range []struct {
+		name, yaml, env string
+		args            []string
+	}{
+		{"YAML", "ignore: ['^Merge ', '^release-[0-9]{1,3}$']", "", nil},
+		{"env", "ignore: ['^feat']", patterns, nil},
+		{"CLI", "ignore: ['^feat']", "^release", []string{"--ignore", patterns}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, ".gitscribe.yaml"), []byte(tc.yaml), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if tc.env != "" {
+				t.Setenv("GITSCRIBE_IGNORE", tc.env)
+			}
+			c, err := Load(append([]string{"--repo", dir}, tc.args...), io.Discard)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := parser.Parse(commits, c.Ignore)
+			if len(got) != 2 || got[0].Subject != "release-1234" || got[1].Subject != "feat: search" {
+				t.Fatalf("remaining changes: %+v", got)
+			}
+		})
+	}
+}
+
+func TestSplitIgnore(t *testing.T) {
+	got := splitIgnore(`^a{2,}$,^b\,c$,^d$`)
+	if len(got) != 3 || got[0] != "^a{2,}$" || got[1] != `^b\,c$` || got[2] != "^d$" {
+		t.Fatalf("unexpected patterns: %q", got)
 	}
 }
