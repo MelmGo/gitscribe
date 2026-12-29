@@ -241,3 +241,35 @@ func TestRepositoryCannotEnableRemoteAI(t *testing.T) {
 		}
 	}
 }
+
+func TestTerraformLocksExcludedBeforeDiffLimit(t *testing.T) {
+	dir, g := repository(t)
+	if err := os.Mkdir(filepath.Join(dir, "infra"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, ".terraform.lock.hcl"), strings.Repeat("root-lock\n", 1000))
+	write(t, filepath.Join(dir, "infra", ".terraform.lock.hcl"), strings.Repeat("nested-lock\n", 1000))
+	write(t, filepath.Join(dir, "infra", "main.tf"), "locals { enabled = true }\n"+strings.Repeat("# padding\n", 1000))
+	g("add", "-f", ".")
+	g("commit", "-m", "feat: add infrastructure")
+
+	commits, err := git.Local(dir).History(context.Background(), "HEAD^", "HEAD", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(commits) != 1 {
+		t.Fatalf("got %d commits, want 1", len(commits))
+	}
+	diff := commits[0].Diff
+	for _, excluded := range []string{".terraform.lock.hcl", "root-lock", "nested-lock"} {
+		if strings.Contains(diff, excluded) {
+			t.Errorf("diff contains %q", excluded)
+		}
+	}
+	if !strings.Contains(diff, "infra/main.tf") || !strings.Contains(diff, "+locals { enabled = true }") {
+		t.Error("missing Terraform configuration change")
+	}
+	if len(diff) != 8192 {
+		t.Errorf("got %d diff bytes, want 8192", len(diff))
+	}
+}
