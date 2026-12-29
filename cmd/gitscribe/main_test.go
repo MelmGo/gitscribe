@@ -906,6 +906,8 @@ func TestUpgradeNotes(t *testing.T) {
 	}{
 		{"Before upgrading, delete config.yaml", true},
 		{"After upgrading, run setup", true},
+		{"Run `dotnet ef database update` before starting the application", true},
+		{"Fixed a crash in `dotnet ef database update`", false},
 		{"Run `alembic upgrade head` before starting the application", true},
 		{"Run alembic upgrade head before starting the application", true},
 		{"Fixed Alembic configuration", false},
