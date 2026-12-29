@@ -50,15 +50,17 @@ var migrationText = regexp.MustCompile(`(?i)\b(migrate|migrating|upgrade\s+instr
 	`миграци|мигрир|` +
 	// Treat Markdown underscores as delimiters around Spanish markers.
 	`(^|[^\pL\pM\pN])(migraci(ó|o\x{301}?)n(es)?|migr(ar|a|ad|e|en)|instrucciones\s+de\s+actualizaci(ó|o\x{301}?)n)($|[^\pL\pM\pN])`)
+var emphasizedWord = regexp.MustCompile(`[*_]+([\pL\pM\pN]+)[*_]+`)
 var invalid = errors.New("invalid AI response")
 
 func hasMigrationText(text string) bool {
-	return migrationText.MatchString(strings.Map(func(r rune) rune {
+	text = strings.Map(func(r rune) rune {
 		if unicode.IsSpace(r) {
 			return ' '
 		}
 		return r
-	}, text))
+	}, text)
+	return migrationText.MatchString(text) || migrationText.MatchString(emphasizedWord.ReplaceAllString(text, "$1"))
 }
 
 func (c Client) Summarize(ctx context.Context, changes []parser.Change) ([]Note, error) {
