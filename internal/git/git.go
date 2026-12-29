@@ -65,7 +65,7 @@ func (l Local) History(ctx context.Context, from, to string, diff bool) ([]Commi
 		}
 		span = start + ".." + end
 	}
-	b, e := l.command(ctx, "log", "--encoding=UTF-8", "--topo-order", "--no-show-signature", "--no-notes", "-z", "--format=%H%x00%h%x00%an%x00%aI%x00%s%x00%b", span, "--").Output()
+	b, e := l.command(ctx, "-c", "core.abbrev=auto", "log", "--encoding=UTF-8", "--topo-order", "--no-show-signature", "--no-notes", "-z", "--format=%H%x00%h%x00%an%x00%aI%x00%s%x00%b", span, "--").Output()
 	if e != nil {
 		return nil, errors.New("cannot read Git log")
 	}
