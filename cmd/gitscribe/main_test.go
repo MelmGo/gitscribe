@@ -906,6 +906,9 @@ func TestUpgradeNotes(t *testing.T) {
 	}{
 		{"Before upgrading, delete config.yaml", true},
 		{"After upgrading, run setup", true},
+		{"liquibase update", true},
+		{"Run `liquibase update` before starting the application", true},
+		{"Fixed a crash in `liquibase update`", false},
 		{"Run `dotnet ef database update` before starting the application", true},
 		{"Fixed a crash in `dotnet ef database update`", false},
 		{"Run `alembic upgrade head` before starting the application", true},
