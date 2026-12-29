@@ -124,3 +124,39 @@ func TestMarkdownLeadingBOM(t *testing.T) {
 		})
 	}
 }
+
+func TestMarkdownFrontMatter(t *testing.T) {
+	const yaml = "---\ntitle: Changelog\n---\n"
+	const atx = "## [v1]\nold\n"
+	for _, tt := range []struct {
+		name, prefix, history string
+	}{
+		{"ATX", yaml, atx},
+		{"Setext", yaml, "[v1]\n---\nold\n"},
+		{"no releases", yaml, ""},
+		{"heading in YAML", "\uFEFF---\r\n## Comment\r\ntitle: Changelog\r\n---\r\n", atx},
+		{"unclosed delimiter", "---\nIntro\n\n", atx},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			old := []byte(tt.prefix + tt.history)
+			prefix, history := tt.prefix, tt.history
+			if history == "" {
+				prefix += "\n\n"
+			}
+			for _, version := range []string{"v2", "v3"} {
+				got, err := Render(Offline(version, nil), "markdown", "", old)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if history != "" {
+					history = "\n" + history
+				}
+				history = "## [" + version + "]\n" + history
+				if want := prefix + history; string(got) != want {
+					t.Fatalf("got %q, want %q", got, want)
+				}
+				old = got
+			}
+		})
+	}
+}
