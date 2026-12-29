@@ -414,6 +414,7 @@ Migration: keep old data
 		fallback              bool
 	}{
 		{"invented", "Migración: elimine la configuración anterior", "", true},
+		{"shell prompt", "$ npx prisma db push", "", true},
 		{"bullet command", "- npx prisma db push", "", true},
 		{"numbered command", "1. `alembic upgrade head`", "", true},
 		{"bullet fix", "- Fixed a crash in dbmate up", "", false},
