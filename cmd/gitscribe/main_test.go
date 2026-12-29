@@ -597,6 +597,29 @@ func TestBundlerLocksExcludedFromLLMRequest(t *testing.T) {
 		[]string{"+gem 'rack'", "+PORT = 4000"})
 }
 
+func TestCabalFreezeExcludedFromLLMRequest(t *testing.T) {
+	dir, g := repository(t)
+	for _, subdir := range []string{"app", "src"} {
+		if err := os.Mkdir(filepath.Join(dir, subdir), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	main := filepath.Join(dir, "src", "Main.hs")
+	write(t, main, "main = print 1\n")
+	g("add", "src/Main.hs")
+	g("commit", "-m", "feat: add entry point")
+
+	write(t, filepath.Join(dir, "cabal.project.freeze"), strings.Repeat("root-cabal-marker\n", 1000))
+	write(t, filepath.Join(dir, "app", "cabal.project.freeze"), strings.Repeat("nested-cabal-marker\n", 1000))
+	write(t, main, "main = print 2\n")
+	g("add", "-f", ".")
+	g("commit", "-m", "feat: update entry point")
+
+	checkLLMRequest(t, dir,
+		[]string{"cabal.project.freeze", "root-cabal-marker", "nested-cabal-marker"},
+		[]string{"src/Main.hs", "-main = print 1", "+main = print 2"})
+}
+
 func checkLLMRequest(t *testing.T, dir string, forbidden, required []string) {
 	t.Helper()
 	var called atomic.Bool
