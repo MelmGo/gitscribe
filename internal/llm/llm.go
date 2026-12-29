@@ -60,7 +60,12 @@ func hasMigrationText(text string) bool {
 		}
 		return r
 	}, text)
-	return migrationText.MatchString(text) || migrationText.MatchString(emphasizedWord.ReplaceAllString(text, "$1"))
+	matches := func(s string) bool {
+		return migrationText.MatchString(s) || migrationText.MatchString(emphasizedWord.ReplaceAllString(s, "$1"))
+	}
+	// Check both adjacent punctuation and backticks used as word boundaries.
+	return matches(strings.ReplaceAll(text, "`", "")) ||
+		(strings.Contains(text, "`") && matches(strings.ReplaceAll(text, "`", " ")))
 }
 
 func (c Client) Summarize(ctx context.Context, changes []parser.Change) ([]Note, error) {
