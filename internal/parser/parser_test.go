@@ -52,6 +52,7 @@ func TestBreakingVisibility(t *testing.T) {
 		{"HTML comment", "<!--\nBREAKING CHANGE: example\n-->", "Changed"},
 		{"pre", "<pre>\nBREAKING CHANGE: example\n</pre>", "Changed"},
 		{"script", "<script>\nBREAKING CHANGE: example\n</script>", "Changed"},
+		{"template", "<template>\nBREAKING CHANGE: example\n</template>", "Changed"},
 		{"pre with attributes", "<PRE class=\"example\">\nBREAKING-CHANGE: example\n</PRE>", "Changed"},
 		{"after pre", "<pre>\nBREAKING CHANGE: example\n</pre>\nBREAKING CHANGE: real", "Breaking"},
 		{"backticks", "```text\nBREAKING CHANGE: example\n```", "Changed"},

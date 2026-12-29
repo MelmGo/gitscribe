@@ -64,25 +64,35 @@ var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 const scriptName = `[Ss][Cc][Rr][Ii][Pp][Tt]`
 const styleName = `[Ss][Tt][Yy][Ll][Ee]`
 
-var htmlBlockStart = regexp.MustCompile(`<!--|<(?:(?i:pre)|` + scriptName + `|` + styleName + `)([\s/>]|$)`)
+var htmlBlockStart = regexp.MustCompile(`<!--|<(?:(?i:pre|template)|` + scriptName + `|` + styleName + `)([\s/>]|$)`)
 var isPreStart = regexp.MustCompile(`(?i)^<pre[\s/>]`)
+var isTemplateStart = regexp.MustCompile(`(?i)^<template[\s/>]`)
 var isScriptStart = regexp.MustCompile(`^<` + scriptName + `[\s/>]`)
 var isStyleStart = regexp.MustCompile(`^<` + styleName + `[\s/>]`)
 var styleEnd = regexp.MustCompile(`</` + styleName + `\s*>`)
 var scriptEnd = regexp.MustCompile(`</` + scriptName + `\s*>`)
-var blockToken = regexp.MustCompile(`(?i)<!--|</pre\s*>|<[a-z][a-z0-9:-]*(?:[\s/](?:[^"'>]|"[^"]*"|'[^']*')*)?>`)
+var textElementStart = regexp.MustCompile(`(?i)^<(textarea|title|iframe|xmp|noembed|noframes)[\s/>]`)
+var textElementEnds = map[string]*regexp.Regexp{
+	"textarea": regexp.MustCompile(`(?i)</textarea\s*>`),
+	"title":    regexp.MustCompile(`(?i)</title\s*>`),
+	"iframe":   regexp.MustCompile(`(?i)</iframe\s*>`),
+	"xmp":      regexp.MustCompile(`(?i)</xmp\s*>`),
+	"noembed":  regexp.MustCompile(`(?i)</noembed\s*>`),
+	"noframes": regexp.MustCompile(`(?i)</noframes\s*>`),
+}
+var blockToken = regexp.MustCompile(`(?i)<!--|</(?:pre|template)\s*>|<[a-z][a-z0-9:-]*(?:[\s/](?:[^"'>]|"[^"]*"|'[^']*')*)?>`)
 
-// skipBlock consumes a comment, pre, script or style block across line boundaries.
+// skipBlock consumes a comment, pre, template, script or style block across line boundaries.
 // Consume whole tags so quoted attributes cannot close the block.
 func skipBlock(body string) string {
 	if strings.HasPrefix(body, "<!--") {
 		_, rest, _ := strings.Cut(body[4:], "-->")
 		return rest
 	}
-	depth := 0
+	var stack []string
 	for {
 		match := blockToken.FindStringIndex(body)
-		if match == nil || (depth == 0 && match[0] != 0) {
+		if match == nil || (len(stack) == 0 && match[0] != 0) {
 			return ""
 		}
 		token := body[match[0]:match[1]]
@@ -92,16 +102,26 @@ func skipBlock(body string) string {
 		case token == "<!--":
 			_, body, _ = strings.Cut(body, "-->")
 		case strings.HasPrefix(token, "</"):
-			depth--
-			if depth == 0 {
+			name := strings.TrimSpace(token[2 : len(token)-1])
+			if len(stack) == 0 || !strings.EqualFold(stack[len(stack)-1], name) {
+				continue
+			}
+			stack = stack[:len(stack)-1]
+			if len(stack) == 0 {
 				return body
 			}
 		case isPreStart.MatchString(token):
-			depth++
+			stack = append(stack, "pre")
+		case isTemplateStart.MatchString(token):
+			stack = append(stack, "template")
 		case isScriptStart.MatchString(token):
 			closing = scriptEnd
 		case isStyleStart.MatchString(token):
 			closing = styleEnd
+		default:
+			if m := textElementStart.FindStringSubmatch(token); m != nil {
+				closing = textElementEnds[strings.ToLower(m[1])]
+			}
 		}
 		if closing != nil {
 			// Raw text ignores all tags except the matching closing tag.
@@ -110,19 +130,19 @@ func skipBlock(body string) string {
 				return ""
 			}
 			body = body[end[1]:]
-			if depth == 0 {
+			if len(stack) == 0 {
 				return body
 			}
 		}
 	}
 }
 
-// BodyLines returns whole lines outside Markdown fences, HTML comments and pre, script or style blocks.
+// BodyLines returns whole lines outside Markdown fences, HTML comments and pre, template, script or style blocks.
 func BodyLines(body string) iter.Seq[string] {
 	return bodyLines(body, false)
 }
 
-// Footer descriptions can stop at an HTML comment, pre, script or style block. Migration evidence requires a whole line.
+// Footer descriptions can stop at an HTML comment, pre, template, script or style block. Migration evidence requires a whole line.
 func bodyLines(body string, includePrefix bool) iter.Seq[string] {
 	return func(yield func(string) bool) {
 		rest := body
@@ -170,7 +190,7 @@ func bodyLines(body string, includePrefix bool) iter.Seq[string] {
 }
 
 // BreakingFooter returns the first nonempty description and whether any
-// breaking marker occurs outside fenced code, comments and pre, script or style blocks, even an empty one.
+// breaking marker occurs outside fenced code, comments and pre, template, script or style blocks, even an empty one.
 func BreakingFooter(body string) (string, bool) {
 	found := false
 	for line := range bodyLines(body, true) {
