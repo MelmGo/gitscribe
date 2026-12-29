@@ -138,6 +138,18 @@ func TestMarkdownLeadingBOM(t *testing.T) {
 	}
 }
 
+func TestMarkdownHorizontalRules(t *testing.T) {
+	const prefix = "---\n\n"
+	const history = "## [1.0.0]\n\n- First release\n\n---\n\n## [0.9.0]\n"
+	got, err := Render(Offline("1.1.0", nil), "markdown", "", []byte(prefix+history))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := prefix + "## [1.1.0]\n\n" + history; string(got) != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
 func TestMarkdownFrontMatter(t *testing.T) {
 	const yaml = "---\ntitle: Changelog\n---\n"
 	const atx = "## [v1]\nold\n"

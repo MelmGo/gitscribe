@@ -12,6 +12,7 @@ import (
 
 	"github.com/MelmGo/gitscribe/internal/llm"
 	"github.com/MelmGo/gitscribe/internal/parser"
+	"gopkg.in/yaml.v3"
 )
 
 type Release struct {
@@ -41,7 +42,7 @@ func Offline(version string, changes []parser.Change) Release {
 	return r
 }
 
-var yamlFrontMatter = regexp.MustCompile(`^---\r?\n(?:.*\n)*?---\r?(?:\n|$)`)
+var yamlFrontMatter = regexp.MustCompile(`^---\r?\n((?:.*\n)*?)---\r?(?:\n|$)`)
 var headingLine = regexp.MustCompile(`^ {0,3}##[ \t]`)
 
 // A separator after a heading, list item, quote or thematic break is not a Setext underline.
@@ -57,7 +58,13 @@ func markdownInsertionPoint(src []byte) int {
 	fenceStart := -1
 	commentOffset := -1
 	rest := bytes.TrimPrefix(src, []byte("\uFEFF"))
-	rest = rest[len(yamlFrontMatter.Find(rest)):]
+	if match := yamlFrontMatter.FindSubmatch(rest); match != nil {
+		// A release heading and bullet list can also parse as a YAML sequence.
+		var doc yaml.Node
+		if yaml.Unmarshal(match[1], &doc) == nil && len(doc.Content) > 0 && doc.Content[0].Kind == yaml.MappingNode {
+			rest = rest[len(match[0]):]
+		}
+	}
 	for len(rest) > 0 {
 		line, next, _ := bytes.Cut(rest, []byte("\n"))
 		offset := len(src) - len(rest)
