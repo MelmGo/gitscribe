@@ -28,6 +28,7 @@ func Offline(version string, changes []parser.Change) Release {
 	return r
 }
 
+var yamlFrontMatter = regexp.MustCompile(`^---\r?\n(?:.*\n)*?---\r?(?:\n|$)`)
 var headingLine = regexp.MustCompile(`^ {0,3}##[ \t]`)
 
 // A separator after a heading, list item, quote or thematic break is not a Setext underline.
@@ -41,7 +42,9 @@ var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 func firstMarkdownHeading(src []byte) int {
 	var fence []byte
 	inComment := false
-	for rest := bytes.TrimPrefix(src, []byte("\uFEFF")); len(rest) > 0; {
+	rest := bytes.TrimPrefix(src, []byte("\uFEFF"))
+	rest = rest[len(yamlFrontMatter.Find(rest)):]
+	for len(rest) > 0 {
 		line, next, _ := bytes.Cut(rest, []byte("\n"))
 		if inComment || (fence == nil && commentStart.Match(line)) {
 			inComment = !bytes.Contains(line, []byte("-->"))
