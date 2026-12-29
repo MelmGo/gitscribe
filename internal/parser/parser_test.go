@@ -2,6 +2,7 @@ package parser
 
 import (
 	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/MelmGo/gitscribe/internal/git"
@@ -72,5 +73,26 @@ func TestBreakingVisibility(t *testing.T) {
 func TestBreakingFooterBeforeComment(t *testing.T) {
 	if got, found := BreakingFooter("BREAKING CHANGE: remove v1 <!-- internal -->"); !found || got != "remove v1" {
 		t.Fatalf("got %q, found %v", got, found)
+	}
+}
+
+func TestBodyLinesStyle(t *testing.T) {
+	const hidden = "Migration: delete config.yaml"
+	const visible = "Migration: rename settings.yaml"
+	for _, tc := range []struct {
+		name, body string
+		want       []string
+	}{
+		{"plain", "<style>\n" + hidden + "\n</style>\n" + visible, []string{visible}},
+		{"attributes", "<STYLE media=\"screen\">\n" + hidden + "\n</StYle>\n" + visible, []string{visible}},
+		{"unclosed", visible + "\n<style>\n" + hidden, []string{visible}},
+		{"raw text", "<style>\n</script>\n</ſtyle>\n" + hidden + "\n</style>", nil},
+		{"different tag", "<stylesheet>\n" + visible, []string{"<stylesheet>", visible}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := slices.Collect(BodyLines(tc.body)); !slices.Equal(got, tc.want) {
+				t.Fatalf("got %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

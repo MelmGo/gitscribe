@@ -403,7 +403,7 @@ func TestDiffFromSubdirectoryExcludesRepositoryLocks(t *testing.T) {
 
 func TestMigrationNotes(t *testing.T) {
 	dir, g := repository(t)
-	g("commit", "--allow-empty", "-m", "feat!: update API", "-m", "~~~sql\nMigration: drop old table\n~~~\n<!--\nMigration: delete config.yaml\n-->\n<pre>\nMigration: remove index\n</pre>\n<SCRIPT type=\"text/javascript\">\nMigration: reset database\n</script>\nMigration: dbmate up\nMigration: goose up\nMigration: sqitch deploy\nMigration: use la API nueva")
+	g("commit", "--allow-empty", "-m", "feat!: update API", "-m", "~~~sql\nMigration: drop old table\n~~~\n<!--\nMigration: remove legacy.yaml\n-->\n<pre>\nMigration: remove index\n</pre>\n<SCRIPT type=\"text/javascript\">\nMigration: reset database\n</script>\nMigration: dbmate up\nMigration: goose up\nMigration: sqitch deploy\nMigration: use la API nueva\n<style>\nMigration: delete config.yaml\n</style>\n<STYLE media=\"screen\">\nMigration: delete config.yaml\n</style>\nMigration: rename settings.yaml\n<style>\nMigration: delete config.yaml")
 	args := []string{"generate", "--repo", dir, "--dry-run", "--lang", "es"}
 	var offline, stderr bytes.Buffer
 	if err := run(append(args, "--ai=false"), &offline, &stderr); err != nil {
@@ -422,9 +422,11 @@ func TestMigrationNotes(t *testing.T) {
 		{"ordinary entity", "Fixed A &amp; B", "", false},
 		{"description", "Se actualizó la API", "", false},
 		{"code example", "Se actualizó la API", "Migration: drop old table", true},
-		{"HTML comment", "Se actualizó la API", "Migration: delete config.yaml", true},
+		{"HTML comment", "Se actualizó la API", "Migration: remove legacy.yaml", true},
 		{"HTML example", "Se actualizó la API", "Migration: remove index", true},
 		{"HTML script", "Updated API", "Migration: reset database", true},
+		{"HTML style", "Updated API", "Migration: delete config.yaml", true},
+		{"confirmed after style", "Updated API", "Migration: rename settings.yaml", false},
 		{"confirmed sqitch", "Updated API", "Migration: sqitch deploy", false},
 		{"confirmed goose", "Updated API", "Migration: goose up", false},
 		{"confirmed dbmate after script", "Updated API", "Migration: dbmate up", false},

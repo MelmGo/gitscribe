@@ -62,14 +62,17 @@ var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 
 // HTML tag names use ASCII case folding. Go’s (?i) also matches ſ for s.
 const scriptName = `[Ss][Cc][Rr][Ii][Pp][Tt]`
+const styleName = `[Ss][Tt][Yy][Ll][Ee]`
 
-var htmlBlockStart = regexp.MustCompile(`<!--|<(?:(?i:pre)|` + scriptName + `)([\s/>]|$)`)
+var htmlBlockStart = regexp.MustCompile(`<!--|<(?:(?i:pre)|` + scriptName + `|` + styleName + `)([\s/>]|$)`)
 var isPreStart = regexp.MustCompile(`(?i)^<pre[\s/>]`)
 var isScriptStart = regexp.MustCompile(`^<` + scriptName + `[\s/>]`)
+var isStyleStart = regexp.MustCompile(`^<` + styleName + `[\s/>]`)
+var styleEnd = regexp.MustCompile(`</` + styleName + `\s*>`)
 var scriptEnd = regexp.MustCompile(`</` + scriptName + `\s*>`)
 var blockToken = regexp.MustCompile(`(?i)<!--|</pre\s*>|<[a-z][a-z0-9:-]*(?:[\s/](?:[^"'>]|"[^"]*"|'[^']*')*)?>`)
 
-// skipBlock consumes a comment, pre block or script block across line boundaries.
+// skipBlock consumes a comment, pre, script or style block across line boundaries.
 // Consume whole tags so quoted attributes cannot close the block.
 func skipBlock(body string) string {
 	if strings.HasPrefix(body, "<!--") {
@@ -84,6 +87,7 @@ func skipBlock(body string) string {
 		}
 		token := body[match[0]:match[1]]
 		body = body[match[1]:]
+		var closing *regexp.Regexp
 		switch {
 		case token == "<!--":
 			_, body, _ = strings.Cut(body, "-->")
@@ -92,9 +96,16 @@ func skipBlock(body string) string {
 			if depth == 0 {
 				return body
 			}
+		case isPreStart.MatchString(token):
+			depth++
 		case isScriptStart.MatchString(token):
-			// Script content is raw text, so ignore other tags until </script>.
-			end := scriptEnd.FindStringIndex(body)
+			closing = scriptEnd
+		case isStyleStart.MatchString(token):
+			closing = styleEnd
+		}
+		if closing != nil {
+			// Raw text ignores all tags except the matching closing tag.
+			end := closing.FindStringIndex(body)
 			if end == nil {
 				return ""
 			}
@@ -102,18 +113,16 @@ func skipBlock(body string) string {
 			if depth == 0 {
 				return body
 			}
-		case isPreStart.MatchString(token):
-			depth++
 		}
 	}
 }
 
-// BodyLines returns whole lines outside Markdown fences, HTML comments and pre or script blocks.
+// BodyLines returns whole lines outside Markdown fences, HTML comments and pre, script or style blocks.
 func BodyLines(body string) iter.Seq[string] {
 	return bodyLines(body, false)
 }
 
-// Footer descriptions can stop at an HTML comment, pre block or script block. Migration evidence requires a whole line.
+// Footer descriptions can stop at an HTML comment, pre, script or style block. Migration evidence requires a whole line.
 func bodyLines(body string, includePrefix bool) iter.Seq[string] {
 	return func(yield func(string) bool) {
 		rest := body
@@ -161,7 +170,7 @@ func bodyLines(body string, includePrefix bool) iter.Seq[string] {
 }
 
 // BreakingFooter returns the first nonempty description and whether any
-// breaking marker occurs outside fenced code, comments and pre or script blocks, even an empty one.
+// breaking marker occurs outside fenced code, comments and pre, script or style blocks, even an empty one.
 func BreakingFooter(body string) (string, bool) {
 	found := false
 	for line := range bodyLines(body, true) {
