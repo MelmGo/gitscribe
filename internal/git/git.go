@@ -95,7 +95,7 @@ func (l Local) History(ctx context.Context, from, to string, diff bool) ([]Commi
 const DiffLimit = 8192
 
 func (l Local) patch(ctx context.Context, sha string) (string, error) {
-	args := []string{"show", "--format=", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", sha, "--"}
+	args := []string{"show", "--no-relative", "--format=", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", sha, "--"}
 	for _, name := range []string{"*.lock", "*.lockb", "go.sum", "go.work.sum", "package-lock.json", ".package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "packages.lock.json", "*.lock.json", "*.lock.yaml", "bun.lockb", "yarn.lock", "Cargo.lock", "Gemfile.lock", "composer.lock", "poetry.lock", "Pipfile.lock", "*.lockfile", ".terraform.lock.hcl", "Package.resolved"} {
 		args = append(args, ":(top,exclude,glob,icase)**/"+name)
 	}
