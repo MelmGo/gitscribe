@@ -60,8 +60,7 @@ next:
 
 var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 
-var commentStart = regexp.MustCompile("<!--")
-var migrationBlockStart = regexp.MustCompile(`(?i)<!--|<pre([\s/>]|$)`)
+var htmlBlockStart = regexp.MustCompile(`(?i)<!--|<pre([\s/>]|$)`)
 var isPreStart = regexp.MustCompile(`(?i)^<pre[\s/>]`)
 var preToken = regexp.MustCompile(`(?i)<!--|</pre\s*>|<[a-z][a-z0-9:-]*(?:[\s/](?:[^"'>]|"[^"]*"|'[^']*')*)?>`)
 
@@ -99,15 +98,11 @@ func BodyLines(body string) iter.Seq[string] {
 	return bodyLines(body, false)
 }
 
-// Footer descriptions can stop at a comment. Migration evidence requires a whole line.
+// Footer descriptions can stop at an HTML comment or pre block. Migration evidence requires a whole line.
 func bodyLines(body string, includePrefix bool) iter.Seq[string] {
 	return func(yield func(string) bool) {
 		rest := body
 		var fence string
-		start := migrationBlockStart
-		if includePrefix {
-			start = commentStart
-		}
 
 		for rest != "" {
 			current := rest
@@ -132,7 +127,7 @@ func bodyLines(body string, includePrefix bool) iter.Seq[string] {
 			}
 			visible := true
 			for {
-				match := start.FindStringIndex(line)
+				match := htmlBlockStart.FindStringIndex(line)
 				if match == nil {
 					break
 				}
@@ -151,7 +146,7 @@ func bodyLines(body string, includePrefix bool) iter.Seq[string] {
 }
 
 // BreakingFooter returns the first nonempty description and whether any
-// breaking marker occurs outside fenced code or comments, even an empty one.
+// breaking marker occurs outside fenced code, comments and pre blocks, even an empty one.
 func BreakingFooter(body string) (string, bool) {
 	found := false
 	for line := range bodyLines(body, true) {
