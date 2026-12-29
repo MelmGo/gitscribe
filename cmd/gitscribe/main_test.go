@@ -696,7 +696,7 @@ func checkAIRootDiff(t *testing.T, dir string, g func(...string) string) {
 		if !strings.Contains(request, "+package main") {
 			t.Error("LLM request missing root commit change")
 		}
-		for _, excluded := range []string{"go.sum", "lock-marker", "beyond-limit"} {
+		for _, excluded := range []string{"go.sum", "lock-marker", "beyond-limit", "gpg: unexpected verification"} {
 			if strings.Contains(request, excluded) {
 				t.Errorf("LLM request contains %q", excluded)
 			}
@@ -711,5 +711,33 @@ func checkAIRootDiff(t *testing.T, dir string, g func(...string) string) {
 	}
 	if !called.Load() {
 		t.Fatal("expected an LLM request")
+	}
+}
+
+func TestAIRootDiffWithShowSignature(t *testing.T) {
+	dir, g := repository(t)
+	// Sign the amended commit without a keyring and record any verification.
+	stub := filepath.Join(dir, "gpg-stub")
+	write(t, stub, `#!/bin/sh
+cat >/dev/null
+case "$*" in
+  *--verify*)
+    touch gpg-called
+    echo "gpg: unexpected verification" >&2
+    exit 1 ;;
+esac
+echo "[GNUPG:] SIG_CREATED D 1 10 00 0 0" >&2
+printf '%s\n' '-----BEGIN PGP SIGNATURE-----' '' 'dGVzdA==' '-----END PGP SIGNATURE-----'
+`)
+	if err := os.Chmod(stub, 0700); err != nil {
+		t.Fatal(err)
+	}
+	g("config", "gpg.format", "openpgp")
+	g("config", "gpg.program", stub)
+	g("config", "commit.gpgsign", "true")
+	g("config", "log.showSignature", "true")
+	checkAIRootDiff(t, dir, g)
+	if _, err := os.Stat(filepath.Join(dir, "gpg-called")); !os.IsNotExist(err) {
+		t.Fatalf("expected no GPG verification, marker stat error = %v", err)
 	}
 }
