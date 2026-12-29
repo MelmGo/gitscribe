@@ -462,3 +462,32 @@ func TestInvalidJSONReleaseLeavesFileUntouched(t *testing.T) {
 		t.Fatalf("history changed to %q", after)
 	}
 }
+
+func TestHiddenNpmLockExcludedBeforeDiffLimit(t *testing.T) {
+	dir, g := repository(t)
+	modules := filepath.Join(dir, "node_modules")
+	if err := os.Mkdir(modules, 0700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(modules, ".package-lock.json"), strings.Repeat("hidden-npm-lock\n", 1000))
+	write(t, filepath.Join(dir, "server.js"), "export const port = 3000;\n")
+	g("add", "-f", ".")
+	g("commit", "-m", "feat: configure server port")
+
+	for _, repo := range []string{dir, modules} {
+		commits, err := git.Local(repo).History(context.Background(), "HEAD^", "HEAD", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(commits) != 1 {
+			t.Fatalf("got %d commits, want 1", len(commits))
+		}
+		diff := commits[0].Diff
+		if strings.Contains(diff, ".package-lock.json") || strings.Contains(diff, "hidden-npm-lock") {
+			t.Errorf("diff from %s includes hidden npm lock", repo)
+		}
+		if !strings.Contains(diff, "server.js") || !strings.Contains(diff, "+export const port = 3000;") {
+			t.Errorf("diff from %s lacks server change", repo)
+		}
+	}
+}
