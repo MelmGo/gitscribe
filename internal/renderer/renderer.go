@@ -29,6 +29,12 @@ func Offline(version string, changes []parser.Change) Release {
 }
 
 var headingLine = regexp.MustCompile(`^ {0,3}##[ \t]`)
+
+// A separator after a heading, list item, quote or thematic break is not a Setext underline.
+var blockStart = regexp.MustCompile(`^ {0,3}(>|(#{1,6}|[-+*]|[0-9]{1,9}[.)])([ \t]|\r?$))`)
+var thematicBreak = regexp.MustCompile(`^ {0,3}((-[ \t]*){3,}|(\*[ \t]*){3,}|(_[ \t]*){3,})\r?$`)
+var setextTitle = regexp.MustCompile(`^ {0,3}[^ \t\r]`)
+var setextUnderline = regexp.MustCompile(`^ {0,3}-+[ \t]*\r?$`)
 var commentStart = regexp.MustCompile(`^ {0,3}<!--`)
 var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 
@@ -42,12 +48,19 @@ func firstMarkdownHeading(src []byte) int {
 			rest = next
 			continue
 		}
-		if fence == nil && headingLine.Match(line) {
-			return len(src) - len(rest)
-		}
+		offset := len(src) - len(rest)
 		rest = next
+		if fence == nil && headingLine.Match(line) {
+			return offset
+		}
 		match := fenceLine.FindSubmatch(line)
 		if match == nil {
+			if fence == nil && setextTitle.Match(line) {
+				underline, _, _ := bytes.Cut(next, []byte("\n"))
+				if setextUnderline.Match(underline) && !blockStart.Match(line) && !thematicBreak.Match(line) {
+					return offset
+				}
+			}
 			continue
 		}
 		marker, tail := match[1], match[2]
