@@ -72,6 +72,7 @@ func TestValidation(t *testing.T) {
 		body, section, migration string
 		valid                    bool
 	}{
+		{"Migration: alembic upgrade head", "Breaking", "Migration: alembic upgrade head", true},
 		{"Migration: set A\r\n", "Breaking", "Migration: set A", true},
 		{"Details\r\nMigration: set A\r\nMore details\r\n", "Breaking", "Migration: set A", true},
 		{"Migration: set A\r\n", "Breaking", "Migration: set B", false},
@@ -155,6 +156,13 @@ func TestMigrationText(t *testing.T) {
 		{"*Apply* the migration before upgrading", false},
 		{"__Run__ the *database* migration", false},
 		{"Run the pending migration before upgrading", false},
+		{"Run `alembic upgrade head` before starting the application", false},
+		{"Run alembic upgrade head before starting the application", false},
+		{"alembic upgrade head", false},
+		{"`alembic upgrade head`", false},
+		{"Run: `alembic upgrade head`", false},
+		{"Fixed a crash in `alembic upgrade head`", true},
+		{"Fixed Alembic configuration", true},
 		{"Run all pending migrations before deploying", false},
 		{"Apply any outstanding migrations", false},
 		{"Fixed handling of all pending migrations", true},
