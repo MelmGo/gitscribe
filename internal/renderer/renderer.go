@@ -21,20 +21,16 @@ type Release struct {
 	Notes   []llm.Note      `json:"notes"`
 }
 
-var breakingDescription = regexp.MustCompile(`(?m)^BREAKING[ -]CHANGE:[ \t]*(\S.*)$`)
-
 func Offline(version string, changes []parser.Change) Release {
 	r := Release{version, changes, []llm.Note{}}
 	for _, x := range changes {
 		text := x.Text
 		if x.Section == "Breaking" {
-			if match := breakingDescription.FindStringSubmatch(x.Body); match != nil {
-				description := strings.TrimSpace(match[1])
-				if description != "" &&
-					!strings.EqualFold(strings.TrimSpace(text), description) &&
-					!strings.EqualFold(strings.TrimSpace(x.Subject), description) {
-					text += " — " + description
-				}
+			description, _ := parser.BreakingFooter(x.Body)
+			if description != "" &&
+				!strings.EqualFold(strings.TrimSpace(text), description) &&
+				!strings.EqualFold(strings.TrimSpace(x.Subject), description) {
+				text += " — " + description
 			}
 		}
 		r.Notes = append(r.Notes, llm.Note{Section: x.Section, Text: text, SHAs: []string{x.Short}})

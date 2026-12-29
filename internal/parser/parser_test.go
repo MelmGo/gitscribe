@@ -45,3 +45,21 @@ func TestParse(t *testing.T) {
 		})
 	}
 }
+
+func TestBreakingFences(t *testing.T) {
+	for _, tc := range []struct{ name, body, section string }{
+		{"backticks", "```text\nBREAKING CHANGE: example\n```", "Changed"},
+		{"tildes", "~~~\nBREAKING-CHANGE: example\n~~~", "Changed"},
+		{"after backticks", "```\nBREAKING-CHANGE: example\n```\nBREAKING CHANGE: real", "Breaking"},
+		{"after tildes", "  ~~~text\r\nBREAKING CHANGE: example\r\n ~~~~ \r\nBREAKING-CHANGE: real", "Breaking"},
+		{"unclosed", "````\n~~~\n```\n````text\nBREAKING CHANGE: example", "Changed"},
+		{"empty footer", "~~~\n~~~\nBREAKING CHANGE:", "Breaking"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := Parse([]git.Commit{{Subject: "docs: usage", Body: tc.body}}, nil)
+			if len(got) != 1 || got[0].Section != tc.section {
+				t.Fatalf("want %s, got %+v", tc.section, got)
+			}
+		})
+	}
+}
