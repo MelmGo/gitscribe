@@ -158,15 +158,17 @@ func TestMarkdownFrontMatter(t *testing.T) {
 	}{
 		{"ATX", yaml, atx},
 		{"Setext", yaml, "[v1]\n---\nold\n"},
-		{"no releases", yaml, ""},
+		{"no releases with final newline", yaml, ""},
+		{"no releases without final newline", strings.TrimSuffix(yaml, "\n"), ""},
+		{"existing blank line", yaml + "\n", atx},
 		{"heading in YAML", "\uFEFF---\r\n## Comment\r\ntitle: Changelog\r\n---\r\n", atx},
 		{"unclosed delimiter", "---\nIntro\n\n", atx},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			old := []byte(tt.prefix + tt.history)
 			prefix, history := tt.prefix, tt.history
-			if history == "" {
-				prefix += "\n\n"
+			if !strings.HasSuffix(prefix, "\n\n") {
+				prefix = strings.TrimSuffix(prefix, "\n") + "\n\n"
 			}
 			for _, version := range []string{"v2", "v3"} {
 				got, err := Render(Offline(version, nil), "markdown", "", old)
