@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/MelmGo/gitscribe/internal/parser"
 )
@@ -50,6 +51,15 @@ var migrationText = regexp.MustCompile(`(?i)\b(migrate|migrating|upgrade\s+instr
 	// Treat Markdown underscores as delimiters around Spanish markers.
 	`(^|[^\pL\pM\pN])(migraci(ó|o\x{301}?)n(es)?|migr(ar|a|ad|e|en)|instrucciones\s+de\s+actualizaci(ó|o\x{301}?)n)($|[^\pL\pM\pN])`)
 var invalid = errors.New("invalid AI response")
+
+func hasMigrationText(text string) bool {
+	return migrationText.MatchString(strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		return r
+	}, text))
+}
 
 func (c Client) Summarize(ctx context.Context, changes []parser.Change) ([]Note, error) {
 	if c.Timeout <= 0 {
@@ -200,7 +210,7 @@ func validate(s string, changes []parser.Change) ([]Note, error) {
 			return nil, invalid
 		}
 		decoded := html.UnescapeString(n.Text)
-		if migrationText.MatchString(n.Text) || (decoded != n.Text && migrationText.MatchString(decoded)) {
+		if hasMigrationText(n.Text) || (decoded != n.Text && hasMigrationText(decoded)) {
 			return nil, invalid
 		}
 		supported := n.Migration == ""
