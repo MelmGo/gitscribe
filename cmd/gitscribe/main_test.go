@@ -415,6 +415,8 @@ func TestMigrationNotes(t *testing.T) {
 	}{
 		{"invented", "Migración: elimine la configuración anterior", "", true},
 		{"database fix", "Fixed database migration rollback", "", false},
+		{"encoded marker", "Migr&#97;tion: delete all data", "", true},
+		{"ordinary entity", "Fixed A &amp; B", "", false},
 		{"description", "Se actualizó la API", "", false},
 		{"code example", "Se actualizó la API", "Migration: drop old table", true},
 		{"HTML comment", "Se actualizó la API", "Migration: delete config.yaml", true},
