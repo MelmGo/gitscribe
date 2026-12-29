@@ -46,6 +46,19 @@ func (c Client) Summarize(ctx context.Context, changes []parser.Change) ([]Note,
 	}
 	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
 	defer cancel()
+	system := prompt + c.Lang
+	// Check every batch before JSON escaping can hide a credential.
+	if c.Key != "" {
+		if strings.Contains(c.Model, c.Key) || strings.Contains(system, c.Key) {
+			return nil, invalid
+		}
+		for _, x := range changes {
+			if strings.Contains(x.Section, c.Key) || strings.Contains(x.Subject, c.Key) ||
+				strings.Contains(x.Body, c.Key) || strings.Contains(x.Diff, c.Key) {
+				return nil, invalid
+			}
+		}
+	}
 	var notes []Note
 	for len(changes) > 0 {
 		var chunk []input
@@ -63,7 +76,7 @@ func (c Client) Summarize(ctx context.Context, changes []parser.Change) ([]Note,
 			return nil, invalid
 		}
 		data, _ := json.Marshal(chunk)
-		payload, _ := json.Marshal(map[string]any{"model": c.Model, "messages": []map[string]string{{"role": "system", "content": prompt + c.Lang}, {"role": "user", "content": string(data)}}})
+		payload, _ := json.Marshal(map[string]any{"model": c.Model, "messages": []map[string]string{{"role": "system", "content": system}, {"role": "user", "content": string(data)}}})
 		if c.Key != "" && bytes.Contains(payload, []byte(c.Key)) {
 			return nil, invalid
 		}

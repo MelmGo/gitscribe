@@ -182,7 +182,6 @@ func TestGenerateHelp(t *testing.T) {
 
 func TestRepositoryAI(t *testing.T) {
 	dir, gitCommand := repository(t)
-	t.Setenv("GITSCRIBE_LLM_API_KEY", "inherited-secret")
 	var calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
@@ -203,22 +202,31 @@ func TestRepositoryAI(t *testing.T) {
 	args := []string{"generate", "--repo", dir, "--dry-run"}
 	var out, warn bytes.Buffer
 	write(t, path, "ai: true\nllm_base_url: "+srv.URL)
-	for _, extra := range [][]string{nil, {"--ai"}} {
+	for _, tc := range []struct {
+		key   string
+		extra []string
+	}{{}, {"inherited-secret", nil}, {"inherited-secret", []string{"--ai"}}} {
+		t.Setenv("GITSCRIBE_LLM_API_KEY", tc.key)
 		out.Reset()
-		if err := run(append(args, extra...), &out, &warn); err != nil || !strings.Contains(out.String(), "Local rewrite") || warn.Len() != 0 {
+		if err := run(append(args, tc.extra...), &out, &warn); err != nil || !strings.Contains(out.String(), "Local rewrite") || warn.Len() != 0 {
 			t.Fatal(err, out.String(), warn.String())
 		}
 	}
 	write(t, path, "ai: true\nllm_base_url: "+srv.URL+"/redirect")
-	if err := run(args, &out, &warn); err != nil || calls.Load() != 3 || !strings.Contains(warn.String(), "warning") {
+	if err := run(args, &out, &warn); err != nil || calls.Load() != 4 || !strings.Contains(warn.String(), "warning") {
 		t.Fatal(err, calls.Load(), warn.String())
 	}
 	// A credential in commit metadata must also stay out of the request body.
-	gitCommand("commit", "--allow-empty", "-m", "fix: cleanup", "-m", "inherited-secret")
+	gitCommand("commit", "--allow-empty", "-m", "fix: cleanup", "-m", "inherited-secret and synthetic&secret")
 	write(t, path, "ai: true\nllm_base_url: "+srv.URL)
-	warn.Reset()
-	if err := run(args, &out, &warn); err != nil || calls.Load() != 3 || !strings.Contains(warn.String(), "warning") {
-		t.Fatal(err, calls.Load(), warn.String())
+	for _, key := range []string{"inherited-secret", "synthetic&secret"} {
+		t.Setenv("GITSCRIBE_LLM_API_KEY", key)
+		out.Reset()
+		warn.Reset()
+		if err := run(args, &out, &warn); err != nil || calls.Load() != 4 ||
+			!strings.Contains(warn.String(), "warning") || !strings.Contains(out.String(), "cleanup") {
+			t.Fatal(err, calls.Load(), out.String(), warn.String())
+		}
 	}
 }
 
