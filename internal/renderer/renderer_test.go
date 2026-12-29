@@ -160,3 +160,36 @@ func TestMarkdownFrontMatter(t *testing.T) {
 		})
 	}
 }
+
+func TestInvalidJSONHistory(t *testing.T) {
+	for _, old := range []string{
+		`[null]`, `[42]`, `["text"]`, `[[]]`, `[{}]`,
+		`[{"version":123}]`, `[{"version":null}]`, `[{"version":""}]`,
+		`[{"version":"  "}]`, `[{"Version":"v1"}]`,
+		`[{"version":"v2"},null,{"version":"v1"}]`,
+	} {
+		t.Run(old, func(t *testing.T) {
+			if _, err := Render(Release{Version: "v3"}, "json", "", []byte(old)); err == nil {
+				t.Fatal("accepted invalid release history")
+			}
+		})
+	}
+}
+
+func TestJSONHistoryPreservesExtraFields(t *testing.T) {
+	old := `[{"version":"v1","metadata":{"build":42}}]`
+	data, err := Render(Release{Version: "v2"}, "json", "", []byte(old))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var history []struct {
+		Version  string
+		Metadata map[string]int
+	}
+	if err := json.Unmarshal(data, &history); err != nil {
+		t.Fatal(err)
+	}
+	if len(history) != 2 || history[0].Version != "v2" || history[1].Version != "v1" || history[1].Metadata["build"] != 42 {
+		t.Fatal(string(data))
+	}
+}

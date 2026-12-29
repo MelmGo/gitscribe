@@ -87,6 +87,13 @@ func Render(r Release, format, path string, old []byte) ([]byte, error) {
 		if len(old) > 0 && (json.Unmarshal(old, &history) != nil || history == nil) {
 			return nil, errors.New("expected JSON release array")
 		}
+		for i, entry := range history {
+			var fields map[string]json.RawMessage
+			var version string
+			if json.Unmarshal(entry, &fields) != nil || json.Unmarshal(fields["version"], &version) != nil || strings.TrimSpace(version) == "" {
+				return nil, fmt.Errorf("expected JSON release with a nonempty string version at index %d", i)
+			}
+		}
 		data, e := json.Marshal(r)
 		if e != nil {
 			return nil, e
