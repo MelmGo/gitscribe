@@ -414,6 +414,9 @@ Migration: keep old data
 		fallback              bool
 	}{
 		{"invented", "Migración: elimine la configuración anterior", "", true},
+		{"bullet command", "- npx prisma db push", "", true},
+		{"numbered command", "1. `alembic upgrade head`", "", true},
+		{"bullet fix", "- Fixed a crash in dbmate up", "", false},
 		{"database fix", "Fixed database migration rollback", "", false},
 		{"encoded marker", "Migr&#97;tion: delete all data", "", true},
 		{"nonbreaking space", "Migration\u00a0: delete config.yaml", "", true},
