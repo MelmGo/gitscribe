@@ -415,6 +415,7 @@ Migration: keep old data
 	}{
 		{"invented", "Migración: elimine la configuración anterior", "", true},
 		{"shell prompt", "$ npx prisma db push", "", true},
+		{"quoted command", "> alembic upgrade head", "", true},
 		{"bullet command", "- npx prisma db push", "", true},
 		{"numbered command", "1. `alembic upgrade head`", "", true},
 		{"bullet fix", "- Fixed a crash in dbmate up", "", false},
