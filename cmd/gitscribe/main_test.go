@@ -957,3 +957,17 @@ func TestAutomaticTagWithEqualDistances(t *testing.T) {
 		t.Fatalf("unexpected history %v, error %v", commits, err)
 	}
 }
+
+func TestOfflineBreakingFences(t *testing.T) {
+	dir, g := repository(t)
+	g("commit", "--allow-empty", "-m", "docs: show footer", "-m", "```text\nBREAKING CHANGE: example\n```")
+	g("commit", "--allow-empty", "-m", "docs: update guide", "-m", "~~~\nBREAKING-CHANGE: example\n~~~", "-m", "BREAKING CHANGE: remove v1")
+	var out bytes.Buffer
+	if err := run([]string{"generate", "--repo", dir, "--dry-run", "--ai=false"}, &out, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "### Changed\n\n- show footer (") ||
+		!strings.Contains(out.String(), "### Breaking\n\n- update guide — remove v1 (") {
+		t.Fatal(out.String())
+	}
+}
