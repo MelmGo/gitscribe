@@ -905,6 +905,9 @@ func TestUpgradeNotes(t *testing.T) {
 	}{
 		{"Before upgrading, delete config.yaml", true},
 		{"After upgrading, run setup", true},
+		{"**Run** the database migration before upgrading", true},
+		{"*Apply* the migration before upgrading", true},
+		{"Fixed database migration rollback", false},
 		{"Fixed a crash after upgrading", false},
 	} {
 		t.Run(tc.text, func(t *testing.T) {
