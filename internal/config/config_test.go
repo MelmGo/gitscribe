@@ -95,8 +95,11 @@ func TestAIConsent(t *testing.T) {
 }
 
 func TestIgnoreSources(t *testing.T) {
-	const patterns = "^Merge ,^release-[0-9]{1,3}$"
+	const patterns = "^release[,;] ,^Merge,^fix[^,]+,^release-[0-9]{1,3}$"
+	want := []string{"^release[,;] ", "^Merge", "^fix[^,]+", "^release-[0-9]{1,3}$"}
 	commits := []git.Commit{
+		{Subject: "release, beta"}, {Subject: "release; stable"},
+		{Subject: "fix: crash"}, {Subject: "fix, later"},
 		{Subject: "Merge branch"}, {Subject: "release-123"},
 		{Subject: "release-1234"}, {Subject: "feat: search"},
 	}
@@ -104,7 +107,8 @@ func TestIgnoreSources(t *testing.T) {
 		name, yaml, env string
 		args            []string
 	}{
-		{"YAML", "ignore: ['^Merge ', '^release-[0-9]{1,3}$']", "", nil},
+		{"YAML list", "ignore: ['^release[,;] ', '^Merge', '^fix[^,]+', '^release-[0-9]{1,3}$']", "", nil},
+		{"YAML string", "ignore: '" + patterns + "'", "", nil},
 		{"env", "ignore: ['^feat']", patterns, nil},
 		{"CLI", "ignore: ['^feat']", "^release", []string{"--ignore", patterns}},
 	} {
@@ -120,8 +124,16 @@ func TestIgnoreSources(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if len(c.Ignore) != len(want) {
+				t.Fatalf("patterns: %v, want %q", c.Ignore, want)
+			}
+			for i, pattern := range want {
+				if c.Ignore[i].String() != pattern {
+					t.Fatalf("pattern %d: got %q, want %q", i, c.Ignore[i], pattern)
+				}
+			}
 			got := parser.Parse(commits, c.Ignore)
-			if len(got) != 2 || got[0].Subject != "release-1234" || got[1].Subject != "feat: search" {
+			if len(got) != 3 || got[0].Subject != "fix, later" || got[1].Subject != "release-1234" || got[2].Subject != "feat: search" {
 				t.Fatalf("remaining changes: %+v", got)
 			}
 		})
@@ -131,6 +143,22 @@ func TestIgnoreSources(t *testing.T) {
 func TestSplitIgnore(t *testing.T) {
 	got := splitIgnore(`^a{2,}$,^b\,c$,^d$`)
 	if len(got) != 3 || got[0] != "^a{2,}$" || got[1] != `^b\,c$` || got[2] != "^d$" {
+		t.Fatalf("unexpected patterns: %q", got)
+	}
+}
+
+func TestSplitIgnoreClassBoundaries(t *testing.T) {
+	for _, pattern := range []string{"[\\\n,]", `[\],]`, `[] ,]`, `[^],]`, `[[:digit:],]`} {
+		got := splitIgnore(pattern + ",next")
+		if len(got) != 2 || got[0] != pattern || got[1] != "next" {
+			t.Errorf("split %q: got %q", pattern, got)
+		}
+	}
+}
+
+func TestSplitIgnoreQuotedBracket(t *testing.T) {
+	got := splitIgnore("a\\Q[\\E,^b[,;]")
+	if len(got) != 2 || got[0] != "a\\Q[\\E" || got[1] != "^b[,;]" {
 		t.Fatalf("unexpected patterns: %q", got)
 	}
 }
