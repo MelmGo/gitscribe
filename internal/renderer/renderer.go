@@ -35,7 +35,7 @@ var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 func firstMarkdownHeading(src []byte) int {
 	var fence []byte
 	inComment := false
-	for rest := src; len(rest) > 0; {
+	for rest := bytes.TrimPrefix(src, []byte("\uFEFF")); len(rest) > 0; {
 		line, next, _ := bytes.Cut(rest, []byte("\n"))
 		if inComment || (fence == nil && commentStart.Match(line)) {
 			inComment = !bytes.Contains(line, []byte("-->"))
