@@ -233,3 +233,27 @@ func TestCommentOpenersInReleaseNotes(t *testing.T) {
 		})
 	}
 }
+
+func TestCommentOpenerInVersion(t *testing.T) {
+	const version = "1.2.0<!--"
+	const history = "## [1.1.0]\r\n<!-- preserved -->\r\n- old"
+	r := Release{Version: version, Notes: []llm.Note{{Section: "Added", Text: "new", SHAs: []string{"abc"}}}}
+	md, err := Render(r, "markdown", "", []byte("# Changelog\n\n"+history))
+	const want = "# Changelog\n\n## [1.2.0&lt;!--]\n\n### Added\n\n- new (abc)\n\n" + history
+	if err != nil || string(md) != want {
+		t.Errorf("markdown = %q, err = %v", md, err)
+	}
+	data, err := Render(r, "json", "", nil)
+	var releases []Release
+	if err != nil || json.Unmarshal(data, &releases) != nil || len(releases) != 1 || releases[0].Version != version {
+		t.Errorf("json = %s, err = %v", data, err)
+	}
+	path := filepath.Join(t.TempDir(), "tpl")
+	if err := os.WriteFile(path, []byte("{{.Version}}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	custom, err := Render(r, "custom", path, nil)
+	if err != nil || string(custom) != version {
+		t.Errorf("custom = %q, err = %v", custom, err)
+	}
+}

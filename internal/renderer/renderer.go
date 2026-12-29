@@ -130,7 +130,7 @@ func Render(r Release, format, path string, old []byte) ([]byte, error) {
 				old = nil
 			}
 		}
-		fmt.Fprintf(&b, "## [%s]\n", r.Version)
+		fmt.Fprintf(&b, "## [%s]\n", escapeCommentOpeners(r.Version))
 		for _, section := range []string{"Added", "Changed", "Fixed", "Removed", "Breaking", "Other"} {
 			first := true
 			for _, n := range r.Notes {
