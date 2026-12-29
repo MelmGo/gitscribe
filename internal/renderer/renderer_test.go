@@ -49,10 +49,24 @@ func TestPreambleWithoutHeading(t *testing.T) {
 }
 
 func TestMarkdownPreamble(t *testing.T) {
+	const setext = "[1.0.0]\r\n  ------- \r\n\r\n- Original note\r\n\r\n"
+	const earlier = "[0.9.0]\n-------\n\n- Earlier note"
 	const history = "## [1.0.0]\n\n- Original note\n"
 	for _, tt := range []struct {
 		name, example, history string
 	}{
+		{"two Setext releases", "Intro", setext + earlier},
+		{"Setext before ATX", "Intro", setext + "## [0.9.0]\n"},
+		{"ATX before Setext", "Intro", history + "\n" + earlier},
+		{"Setext in fence", "```md\nExample\n-------\n```", setext},
+		{"Setext in comment", "<!--\nExample\n-------\n-->", setext},
+		{"separator after list", "- Read the guide\n---", setext},
+		{"separator after ordered list", "1. Read the guide\n---", history},
+		{"separator after quote", "> Introduction\n---", setext},
+		{"consecutive separators", "***\n---", history},
+		{"separator after heading", "### Introduction\n---", setext},
+		{"separator after blank line", "Intro\n\n---", setext},
+		{"indented Setext example", "    Example\n    -------", setext},
 		{"no indent", "Intro", history},
 		{"one space", "Intro", " " + history},
 		{"two spaces", "Intro", "  " + history},
@@ -94,6 +108,7 @@ func TestMarkdownLeadingBOM(t *testing.T) {
 	for _, tt := range []struct {
 		name, history string
 	}{
+		{"Setext at EOF", "   [1.0.0]\n---"},
 		{"one release", first},
 		{"multiple releases", first + "\n## [0.9.0]\n\n- Earlier note"},
 	} {
