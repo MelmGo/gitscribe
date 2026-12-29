@@ -281,3 +281,37 @@ func TestTerraformLocksExcludedBeforeDiffLimit(t *testing.T) {
 		t.Errorf("got %d diff bytes, want 8192", len(diff))
 	}
 }
+
+func TestDiffFromSubdirectoryExcludesRepositoryLocks(t *testing.T) {
+	dir, g := repository(t)
+	for _, name := range []string{"internal", "frontend"} {
+		if err := os.Mkdir(filepath.Join(dir, name), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, filepath.Join(dir, "go.sum"), strings.Repeat("root-lock\n", 1000))
+	write(t, filepath.Join(dir, "frontend", "package-lock.json"), "sibling-lock\n")
+	write(t, filepath.Join(dir, "main.go"), "package main\n"+strings.Repeat("// padding\n", 1000))
+	g("add", "-f", ".")
+	g("commit", "-m", "feat: add source and dependencies")
+
+	commits, err := git.Local(filepath.Join(dir, "internal")).History(context.Background(), "HEAD^", "HEAD", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(commits) != 1 {
+		t.Fatalf("got %d commits, want 1", len(commits))
+	}
+	diff := commits[0].Diff
+	for _, excluded := range []string{"go.sum", "package-lock.json", "root-lock", "sibling-lock"} {
+		if strings.Contains(diff, excluded) {
+			t.Errorf("diff contains %q", excluded)
+		}
+	}
+	if !strings.Contains(diff, "main.go") || !strings.Contains(diff, "+package main") {
+		t.Error("missing source change")
+	}
+	if len(diff) != git.DiffLimit {
+		t.Errorf("got %d diff bytes, want %d", len(diff), git.DiffLimit)
+	}
+}
