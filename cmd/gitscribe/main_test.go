@@ -664,6 +664,27 @@ func TestCabalFreezeExcludedFromLLMRequest(t *testing.T) {
 		[]string{"src/Main.hs", "-main = print 1", "+main = print 2"})
 }
 
+func TestCondaLocksExcludedFromLLMRequest(t *testing.T) {
+	dir, g := repository(t)
+	if err := os.Mkdir(filepath.Join(dir, "app"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	env := filepath.Join(dir, "environment.yml")
+	write(t, env, "name: old-env\n")
+	g("add", "environment.yml")
+	g("commit", "-m", "feat: add environment")
+
+	write(t, filepath.Join(dir, "conda-lock.yml"), strings.Repeat("root-conda-marker\n", 1000))
+	write(t, filepath.Join(dir, "app", "conda-lock.yml"), strings.Repeat("nested-conda-marker\n", 1000))
+	write(t, env, "name: new-env\n")
+	g("add", "-f", ".")
+	g("commit", "-m", "feat: update environment")
+
+	checkLLMRequest(t, dir,
+		[]string{"conda-lock.yml", "root-conda-marker", "nested-conda-marker"},
+		[]string{"environment.yml", "-name: old-env", "+name: new-env"})
+}
+
 func checkLLMRequest(t *testing.T, dir string, forbidden, required []string) {
 	t.Helper()
 	var called atomic.Bool
