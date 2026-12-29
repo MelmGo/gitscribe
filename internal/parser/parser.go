@@ -2,6 +2,7 @@ package parser
 
 import (
 	"regexp"
+	"strings"
 
 	"github.com/MelmGo/gitscribe/internal/git"
 )
@@ -13,7 +14,7 @@ type Change struct {
 	Text    string `json:"text"`
 }
 
-var header = regexp.MustCompile(`^(feat|fix|docs|chore|refactor|perf|test|revert|remove)(\([^)]+\))?(!)?: (.+)$`)
+var header = regexp.MustCompile(`^([a-zA-Z]+)(\([^)]+\))?(!)?: (.+)$`)
 var breakingHeader = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_-]*(\([^)]+\))?!: .+`)
 var breaking = regexp.MustCompile(`(?m)^BREAKING[ -]CHANGE:`)
 
@@ -29,16 +30,19 @@ next:
 		x := Change{c, "other", "Other", c.Subject}
 		m := header.FindStringSubmatch(c.Subject)
 		if m != nil {
-			x.Type, x.Text = m[1], m[4]
-			switch x.Type {
+			typ := strings.ToLower(m[1])
+			switch typ {
 			case "feat":
 				x.Section = "Added"
 			case "fix":
 				x.Section = "Fixed"
 			case "remove", "revert":
 				x.Section = "Removed"
-			default:
+			case "docs", "chore", "refactor", "perf", "test":
 				x.Section = "Changed"
+			}
+			if x.Section != "Other" {
+				x.Type, x.Text = typ, m[4]
 			}
 		}
 		if breakingHeader.MatchString(c.Subject) || breaking.MatchString(c.Body) || breaking.MatchString(c.Subject) {

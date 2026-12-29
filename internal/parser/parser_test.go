@@ -8,16 +8,38 @@ import (
 )
 
 func TestParse(t *testing.T) {
-	for _, tc := range []struct{ s, b, w string }{
-		{"build(toolchain)!: require Go 1.23", "", "Breaking"}, {"build: update", "", "Other"},
-		{"feat(ui): add", "", "Added"}, {"fix: crash", "", "Fixed"}, {"docs: a", "", "Changed"}, {"test: b", "", "Changed"}, {"chore: c", "", "Changed"}, {"refactor: d", "", "Changed"}, {"perf: e", "", "Changed"}, {"remove: legacy", "", "Removed"}, {"fix!: api", "", "Breaking"}, {"feat(a)!: break", "", "Breaking"}, {"oops", "details\nBREAKING CHANGE: api", "Breaking"}, {"random", "", "Other"}, {"Merge branch a", "", ""}, {"chore: release v1", "", ""},
+	for _, tc := range []struct{ s, b, section, typ string }{
+		{"FEAT: add", "", "Added", "feat"},
+		{"Fix(ui): crash", "", "Fixed", "fix"},
+		{"Docs: usage", "", "Changed", "docs"},
+		{"FEAT!: api", "", "Breaking", "feat"},
+		{"BuIlD: update", "", "Other", "other"},
+		{"docſ: usage", "", "Other", "other"},
+		{"ReVeRt: change", "", "Removed", "revert"},
+		{"Fix: api", "BREAKING CHANGE: api", "Breaking", "fix"},
+		{"build(toolchain)!: require Go 1.23", "", "Breaking", "other"},
+		{"build: update", "", "Other", "other"},
+		{"feat(ui): add", "", "Added", "feat"},
+		{"fix: crash", "", "Fixed", "fix"},
+		{"docs: a", "", "Changed", "docs"},
+		{"test: b", "", "Changed", "test"},
+		{"chore: c", "", "Changed", "chore"},
+		{"refactor: d", "", "Changed", "refactor"},
+		{"perf: e", "", "Changed", "perf"},
+		{"remove: legacy", "", "Removed", "remove"},
+		{"fix!: api", "", "Breaking", "fix"},
+		{"feat(a)!: break", "", "Breaking", "feat"},
+		{"oops", "details\nBREAKING CHANGE: api", "Breaking", "other"},
+		{"random", "", "Other", "other"},
+		{"Merge branch a", "", "", ""},
+		{"chore: release v1", "", "", ""},
 	} {
 		t.Run(tc.s, func(t *testing.T) {
 			got := Parse([]git.Commit{{Subject: tc.s, Body: tc.b}}, []*regexp.Regexp{regexp.MustCompile("^Merge"), regexp.MustCompile("^chore: release")})
-			if tc.w == "" && len(got) == 0 {
+			if tc.section == "" && len(got) == 0 {
 				return
 			}
-			if len(got) != 1 || got[0].Section != tc.w {
+			if len(got) != 1 || got[0].Section != tc.section || got[0].Type != tc.typ {
 				t.Fatal(got)
 			}
 		})
