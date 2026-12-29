@@ -95,6 +95,36 @@ func TestGenerateWithAutomaticTagNamedHEAD(t *testing.T) {
 	}
 }
 
+func TestAutomaticTagWithReusedName(t *testing.T) {
+	dir, g := repository(t)
+	g("commit", "--allow-empty", "-m", "feat: release")
+	g("tag", "-a", "v1", "-m", "release")
+	g("tag", "z-stable", "v1")
+	g("tag", "-f", "v1", "HEAD^")
+	g("commit", "--allow-empty", "-m", "fix: latest")
+
+	commits, err := git.Local(dir).History(context.Background(), "", "HEAD", false)
+	if err != nil || len(commits) != 1 || commits[0].Subject != "fix: latest" {
+		t.Fatalf("unexpected history %v, error %v", commits, err)
+	}
+}
+
+func TestGenerateWithRenamedAnnotatedTag(t *testing.T) {
+	dir, g := repository(t)
+	g("tag", "-a", "v1", "-m", "release")
+	g("tag", "stable", "v1")
+	g("tag", "-d", "v1")
+	g("commit", "--allow-empty", "-m", "fix: second")
+
+	var out bytes.Buffer
+	if err := run([]string{"generate", "--repo", dir, "--dry-run"}, &out, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if md := out.String(); !strings.Contains(md, "second") || strings.Contains(md, "first") {
+		t.Fatalf("expected only the second commit, got %q", md)
+	}
+}
+
 func TestShortSHAWithAbbrevDisabled(t *testing.T) {
 	dir, g := repository(t)
 	g("config", "core.abbrev", "no")
@@ -881,5 +911,28 @@ func TestPythonLocksExcludedBeforeDiffLimit(t *testing.T) {
 		if len(diff) != git.DiffLimit {
 			t.Errorf("%s: got %d diff bytes, want %d", path, len(diff), git.DiffLimit)
 		}
+	}
+}
+
+func TestAutomaticTagWithEqualDistances(t *testing.T) {
+	t.Setenv("GIT_COMMITTER_DATE", "2024-01-01T00:00:00Z")
+	dir, g := repository(t)
+	g("checkout", "-b", "side")
+	g("commit", "--allow-empty", "-m", "feat: side")
+	g("tag", "-a", "v1", "-m", "side release")
+	g("tag", "a-side", "v1")
+	g("tag", "-d", "v1")
+	g("checkout", "main")
+	t.Setenv("GIT_COMMITTER_DATE", "2024-01-02T00:00:00Z")
+	g("commit", "--allow-empty", "-m", "feat: main")
+	g("tag", "-a", "v1", "-m", "main release")
+	g("tag", "z-main", "v1")
+	g("tag", "-d", "v1")
+	g("merge", "-m", "merge", "side")
+
+	// Git visits the newer main parent first, despite the tag sort order.
+	commits, err := git.Local(dir).History(context.Background(), "", "HEAD", false)
+	if err != nil || len(commits) != 2 || commits[0].Subject != "merge" || commits[1].Subject != "feat: side" {
+		t.Fatalf("unexpected history %v, error %v", commits, err)
 	}
 }

@@ -25,7 +25,7 @@ gitscribe generate --format json --output releases.json
 gitscribe generate --format custom --template examples/release.tmpl --dry-run
 ```
 
-The revision range is exclusive at the start and inclusive at the end. Tags, branches and commit IDs work at either end. An omitted start uses the closest reachable tag from `git describe --tags --abbrev=0` at the selected end. GitScribe resolves that tag as `refs/tags/<name>` so a tag named `HEAD` still marks the start of the range. With no reachable tag the entire reachable history is included, including root commits. A tag at the end produces an empty range. GitScribe uses topological Git log order and adds no wall-clock timestamp.
+The revision range is exclusive at the start and inclusive at the end. Tags, branches and commit IDs work at either end. An omitted start uses the closest reachable tag selected by `git describe --tags` at the selected end. Renamed annotated tags and tags named `HEAD` also mark the start of the range. With no reachable tag the entire reachable history is included, including root commits. A tag at the end produces an empty range. GitScribe uses topological Git log order and adds no wall-clock timestamp.
 
 ## Configuration
 
