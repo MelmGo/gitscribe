@@ -64,7 +64,9 @@ include_diff: false
 
 ## Output and history
 
-Markdown uses Keep a Changelog headings. GitScribe matches Conventional Commit types case-insensitively and stores recognized types in lowercase. Features go to Added, fixes to Fixed, docs, chores, refactors, performance and tests to Changed, and remove/revert to Removed. A conventional `!` or a `BREAKING CHANGE:` footer takes precedence and goes to Breaking. Other subjects stay in Other. Empty sections are omitted. Merges and releases are included unless ignored.
+Markdown uses Keep a Changelog headings. GitScribe matches Conventional Commit types case-insensitively and stores recognized types in lowercase. Features go to Added, fixes to Fixed, docs, chores, refactors, performance and tests to Changed, and remove/revert to Removed. A conventional `!` or a footer marked `BREAKING CHANGE:` or `BREAKING-CHANGE:` takes precedence and goes to Breaking. Other subjects stay in Other. Empty sections are omitted. Merges and releases are included unless ignored.
+
+Offline notes, including those written after an AI failure, append the first nonempty description on a breaking footer line unless it repeats the subject text. For example, `feat: update API` with `BREAKING CHANGE: remove /v1 endpoint` appears as `update API — remove /v1 endpoint` under Breaking.
 
 Version strings, notes and migration steps in new Markdown releases escape every HTML comment opener (`<!--` → `&lt;!--`) so the text and following releases stay visible. JSON and custom templates retain the original text.
 
