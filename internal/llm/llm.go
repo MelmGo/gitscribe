@@ -51,9 +51,29 @@ var migrationText = regexp.MustCompile(`(?i)\b(migrate|migrating|upgrade\s+instr
 	// Treat Markdown underscores as delimiters around Spanish markers.
 	`(^|[^\pL\pM\pN])(migraci(ó|o\x{301}?)n(es)?|migr(ar|a|ad|e|en)|instrucciones\s+de\s+actualizaci(ó|o\x{301}?)n)($|[^\pL\pM\pN])`)
 var emphasizedWord = regexp.MustCompile(`[*_]+([\pL\pM\pN]+)[*_]+`)
+var inlineLink = inlineLinkPattern()
 var invalid = errors.New("invalid AI response")
 
+func inlineLinkPattern() *regexp.Regexp {
+	// Escaped parentheses are literal. Allow up to 32 nested pairs in a
+	// destination while keeping matching linear even for malformed input.
+	const atom = `[^()\\]|\\.`
+	dest := `(?:` + atom + `)*`
+	for range 32 {
+		dest = `(?:` + atom + `|\(` + dest + `\))*`
+	}
+	return regexp.MustCompile(`\[([^\[\]]*)\]\(` + dest + `\)`)
+}
+
 func hasMigrationText(text string) bool {
+	if matchesMigrationText(text) {
+		return true
+	}
+	visible := inlineLink.ReplaceAllString(text, "$1")
+	return visible != text && matchesMigrationText(visible)
+}
+
+func matchesMigrationText(text string) bool {
 	text = strings.Map(func(r rune) rune {
 		if unicode.IsSpace(r) {
 			return ' '

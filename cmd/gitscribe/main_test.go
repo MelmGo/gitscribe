@@ -909,6 +909,8 @@ func TestUpgradeNotes(t *testing.T) {
 		{"**Run** the database migration before upgrading", true},
 		{"`Run` the database migration before upgrading", true},
 		{"Apply the `migration` before upgrading", true},
+		{"[Run](https://example.org) the database migration before upgrading", true},
+		{"Fixed [migration](https://example.org) rollback", false},
 		{"Fixed `migration` rollback", false},
 		{"*Apply* the migration before upgrading", true},
 		{"Fixed database migration rollback", false},
