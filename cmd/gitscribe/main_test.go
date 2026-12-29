@@ -368,7 +368,8 @@ func TestJSONCredentialInCommitBody(t *testing.T) {
 	if err != nil || !json.Valid(old) || !bytes.Contains(old, []byte("details")) {
 		t.Fatal("expected a valid release without a match", err)
 	}
-	checkCredentialRefusal(t, g, key, args, output, old)
+	g("commit", "--allow-empty", "-m", "fix: second", "-m", "prefix "+key+" suffix")
+	checkCredentialRefusal(t, args, output, old)
 }
 
 func TestCustomCredentialInCommitBody(t *testing.T) {
@@ -387,12 +388,36 @@ func TestCustomCredentialInCommitBody(t *testing.T) {
 	if err != nil || !bytes.Contains(old, []byte("details")) {
 		t.Fatal("expected a rendered body without a match", err)
 	}
-	checkCredentialRefusal(t, g, key, args, output, old)
+	g("commit", "--allow-empty", "-m", "fix: second", "-m", "prefix "+key+" suffix")
+	checkCredentialRefusal(t, args, output, old)
 }
 
-func checkCredentialRefusal(t *testing.T, g func(...string) string, key string, args []string, output string, old []byte) {
+func TestMarkdownCredentialBeforeEscaping(t *testing.T) {
+	const key = "synthetic<!--secret"
+	t.Setenv("GITSCRIBE_LLM_API_KEY", key)
+	dir, g := repository(t)
+	output := filepath.Join(dir, "CHANGELOG.md")
+	args := []string{"generate", "--repo", dir, "--format", "markdown", "--ai=false", "--output", output}
+	g("commit", "--allow-empty", "-m", "fix: ordinary <!-- comment -->", "-m", key)
+	var out, warn bytes.Buffer
+	if err := run(args, &out, &warn); err != nil {
+		t.Fatal(err)
+	}
+	old, err := os.ReadFile(output)
+	if err != nil || !bytes.Contains(old, []byte("ordinary &lt;!-- comment -->")) {
+		t.Fatal("expected escaped comment in Markdown", err)
+	}
+	t.Run("version", func(t *testing.T) {
+		checkCredentialRefusal(t, append(args, "--release-version", "v2-"+key), output, old)
+	})
+	t.Run("subject", func(t *testing.T) {
+		g("commit", "--allow-empty", "-m", "fix: prefix "+key+" suffix")
+		checkCredentialRefusal(t, args, output, old)
+	})
+}
+
+func checkCredentialRefusal(t *testing.T, args []string, output string, old []byte) {
 	t.Helper()
-	g("commit", "--allow-empty", "-m", "fix: second", "-m", "prefix "+key+" suffix")
 	for _, dry := range []string{"true", "false"} {
 		t.Run("dry-run="+dry, func(t *testing.T) {
 			var out, warn bytes.Buffer
