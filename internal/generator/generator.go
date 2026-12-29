@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/MelmGo/gitscribe/internal/config"
 	"github.com/MelmGo/gitscribe/internal/git"
@@ -14,6 +15,34 @@ import (
 	"github.com/MelmGo/gitscribe/internal/parser"
 	"github.com/MelmGo/gitscribe/internal/renderer"
 )
+
+var errCredential = errors.New("refusing to output a credential")
+
+// JSON escaping can hide a literal key from the rendered byte check.
+func containsCredential(r renderer.Release, key string) bool {
+	contains := func(fields ...string) bool {
+		for _, field := range fields {
+			if strings.Contains(field, key) {
+				return true
+			}
+		}
+		return false
+	}
+	if contains(r.Version) {
+		return true
+	}
+	for _, c := range r.Commits {
+		if contains(c.SHA, c.Short, c.Author, c.Date, c.Subject, c.Body, c.Type, c.Section, c.Text) {
+			return true
+		}
+	}
+	for _, n := range r.Notes {
+		if contains(n.Section, n.Text, n.Migration) || contains(n.SHAs...) {
+			return true
+		}
+	}
+	return false
+}
 
 func Run(ctx context.Context, c config.Config, source git.Source, out, warnings io.Writer) error {
 	commits, e := source.History(ctx, c.From, c.To, c.AI && c.Diff)
@@ -38,6 +67,9 @@ func Run(ctx context.Context, c config.Config, source git.Source, out, warnings 
 	for i := range changes {
 		changes[i].Diff = ""
 	}
+	if c.Format == "json" && key != "" && containsCredential(release, key) {
+		return errCredential
+	}
 	var old []byte
 	if !c.DryRun {
 		old, e = os.ReadFile(c.Output)
@@ -50,7 +82,7 @@ func Run(ctx context.Context, c config.Config, source git.Source, out, warnings 
 		return e
 	}
 	if key != "" && bytes.Contains(b, []byte(key)) {
-		return errors.New("refusing to output a credential")
+		return errCredential
 	}
 	if c.DryRun {
 		_, e = out.Write(b)

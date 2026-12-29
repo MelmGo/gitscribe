@@ -352,3 +352,33 @@ func TestSpanishMigration(t *testing.T) {
 		})
 	}
 }
+
+func TestJSONCredentialInCommitBody(t *testing.T) {
+	const key = "synthetic&secret"
+	t.Setenv("GITSCRIBE_LLM_API_KEY", key)
+	dir, g := repository(t)
+	output := filepath.Join(dir, "releases.json")
+	args := []string{"generate", "--repo", dir, "--format", "json", "--ai=false", "--output", output}
+	var out, warn bytes.Buffer
+	if err := run(args, &out, &warn); err != nil {
+		t.Fatal(err)
+	}
+	old, err := os.ReadFile(output)
+	if err != nil || !json.Valid(old) || !bytes.Contains(old, []byte("details")) {
+		t.Fatal("expected a valid release without a match", err)
+	}
+	g("commit", "--allow-empty", "-m", "fix: second", "-m", "prefix "+key+" suffix")
+	for _, dry := range []string{"true", "false"} {
+		t.Run("dry-run="+dry, func(t *testing.T) {
+			out.Reset()
+			warn.Reset()
+			err := run(append(args, "--dry-run="+dry), &out, &warn)
+			if err == nil || err.Error() != "refusing to output a credential" || out.Len() != 0 || warn.Len() != 0 {
+				t.Error("expected a safe credential error and no output")
+			}
+			if got, err := os.ReadFile(output); err != nil || !bytes.Equal(got, old) {
+				t.Error("existing JSON changed", err)
+			}
+		})
+	}
+}
