@@ -3,6 +3,7 @@ package llm
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -66,5 +67,32 @@ func TestValidation(t *testing.T) {
 	}
 	if _, e := validate(`{"items":[{"ids":[0],"text":"change","migration":"Migration: set A"}]}`, changes); e != nil {
 		t.Fatal(e)
+	}
+}
+
+func TestSpanishMigration(t *testing.T) {
+	changes := []parser.Change{{Commit: git.Commit{Body: "Migration: use la API nueva\n"}, Section: "Breaking"}}
+	for _, tc := range []struct {
+		text, migration string
+		valid           bool
+	}{
+		{"Migración: elimine la configuración anterior", "", false},
+		{"Pasos para la MIGRACION: quite la clave", "", false},
+		{"Migracio\u0301n: quite la clave", "", false},
+		{"Migre a la versión nueva", "", false},
+		{"__Migración:__ elimine la configuración anterior", "", false},
+		{"Migrad a la nueva API", "", false},
+		{"Instrucciones de actualizacion: quite la clave", "", false},
+		{"Se corrigió la herramienta de inmigración", "", true},
+		{"Se actualizó la API", "", true},
+		{"Se actualizó la API", "Migration: use la API nueva", true},
+		{"Se actualizó la API", "Migration: use la API", false},
+	} {
+		t.Run(tc.text+" "+tc.migration, func(t *testing.T) {
+			s := fmt.Sprintf(`{"items":[{"ids":[0],"text":%q,"migration":%q}]}`, tc.text, tc.migration)
+			if _, err := validate(s, changes); (err == nil) != tc.valid {
+				t.Fatalf("valid = %v, error = %v", tc.valid, err)
+			}
+		})
 	}
 }
