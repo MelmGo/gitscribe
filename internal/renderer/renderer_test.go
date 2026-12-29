@@ -1,0 +1,49 @@
+package renderer
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/MelmGo/gitscribe/internal/parser"
+)
+
+func TestRender(t *testing.T) {
+	r := Offline("v2", []parser.Change{{Section: "Added", Text: "hello"}})
+	old := "# Changelog\n\nIntro\n\n## [v1]\nold\n"
+	b, e := Render(r, "markdown", "", []byte(old))
+	if e != nil || string(b) != "# Changelog\n\nIntro\n\n## [v2]\n\n### Added\n\n- hello ()\n\n## [v1]\nold\n" {
+		t.Fatal(string(b), e)
+	}
+	b, e = Render(r, "json", "", []byte(`[{"version":"v1"}]`))
+	var history []Release
+	if e != nil || json.Unmarshal(b, &history) != nil || len(history) != 2 || history[1].Version != "v1" || history[0].Commits[0].Text != "hello" {
+		t.Fatal(string(b), e)
+	}
+	if _, e = Render(r, "json", "", []byte("bad")); e == nil {
+		t.Fatal("accepted bad history")
+	}
+	path := filepath.Join(t.TempDir(), "tpl")
+	for _, s := range []string{"{{.Version}}", "{{", "{{.Missing}}"} {
+		if e = os.WriteFile(path, []byte(s), 0600); e != nil {
+			t.Fatal(e)
+		}
+		b, e = Render(r, "custom", path, []byte("old"))
+		if strings.Contains(s, "Version") {
+			if e != nil || string(b) != "v2\nold" {
+				t.Fatal(string(b), e)
+			}
+		} else if e == nil {
+			t.Fatal("bad template accepted")
+		}
+	}
+}
+
+func TestPreambleWithoutHeading(t *testing.T) {
+	b, err := Render(Offline("v2", nil), "markdown", "", []byte("Project history"))
+	if err != nil || string(b) != "Project history\n\n## [v2]\n" {
+		t.Fatal(string(b), err)
+	}
+}

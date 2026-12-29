@@ -1,0 +1,181 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/MelmGo/gitscribe/internal/git"
+)
+
+func repository(t *testing.T) (string, func(...string) string) {
+	t.Helper()
+	dir := t.TempDir()
+	command := func(args ...string) string {
+		t.Helper()
+		b, e := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+		if e != nil {
+			t.Fatal(e, string(b))
+		}
+		return strings.TrimSpace(string(b))
+	}
+	command("init", "-b", "main")
+	command("config", "user.name", "Test Author")
+	command("config", "user.email", "test@example.invalid")
+	command("config", "commit.gpgsign", "false")
+	command("commit", "--allow-empty", "-m", "feat: first", "-m", "details")
+	return dir, command
+}
+
+func write(t *testing.T, path, data string) {
+	t.Helper()
+	if e := os.WriteFile(path, []byte(data), 0600); e != nil {
+		t.Fatal(e)
+	}
+}
+
+func TestGitRanges(t *testing.T) {
+	dir, g := repository(t)
+	history := func(from, to string) []git.Commit {
+		t.Helper()
+		cs, e := git.Local(dir).History(context.Background(), from, to, true)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return cs
+	}
+	first := history("", "HEAD")
+	if len(first) != 1 || first[0].Author != "Test Author" || first[0].Date == "" || first[0].Body != "details\n" || !strings.HasPrefix(first[0].SHA, first[0].Short) {
+		t.Fatal(first)
+	}
+	g("tag", "v1")
+	g("branch", "start")
+	if e := os.Mkdir(filepath.Join(dir, "nested"), 0700); e != nil {
+		t.Fatal(e)
+	}
+	for _, name := range []string{"go.sum", "nested/package-lock.json", "nested/yarn.lock", "pnpm-lock.yaml"} {
+		write(t, filepath.Join(dir, name), "excluded")
+	}
+	write(t, filepath.Join(dir, "z.txt"), strings.Repeat("visible", 3000))
+	g("add", ".")
+	g("commit", "-m", "fix: second")
+	sha := g("rev-parse", "HEAD")
+	for _, pair := range [][2]string{{"", "HEAD"}, {"v1", "main"}, {"start", sha}, {first[0].SHA, "HEAD"}} {
+		cs := history(pair[0], pair[1])
+		if len(cs) != 1 || cs[0].SHA != sha || strings.Contains(cs[0].Diff, "excluded") || !strings.Contains(cs[0].Diff, "visible") || len(cs[0].Diff) != git.DiffLimit {
+			t.Fatalf("bad range or patch %v", pair)
+		}
+	}
+	if len(history("", "v1")) != 0 {
+		t.Fatal("unexpected commits")
+	}
+}
+
+func TestCLI(t *testing.T) {
+	dir, g := repository(t)
+	output := filepath.Join(dir, "CHANGELOG.md")
+	args := []string{"generate", "--repo", dir, "--output", output}
+	var out, warn bytes.Buffer
+	invoke := func(extra ...string) string {
+		t.Helper()
+		out.Reset()
+		warn.Reset()
+		if e := run(append(args, extra...), &out, &warn); e != nil {
+			t.Fatal(e)
+		}
+		return out.String()
+	}
+	first := invoke("--dry-run")
+	if _, e := os.Stat(output); !os.IsNotExist(e) || !strings.Contains(first, "first") {
+		t.Fatal(first)
+	}
+	invoke()
+	g("tag", "v1")
+	g("commit", "--allow-empty", "-m", "fix: second")
+	invoke("--release-version", "v2")
+	b, e := os.ReadFile(output)
+	if e != nil || strings.Count(string(b), "# Changelog") != 1 || !strings.HasSuffix(string(b), strings.TrimPrefix(first, "# Changelog\n\n")) || !strings.Contains(string(b), "## [v2]\n\n### Fixed\n\n- second") {
+		t.Fatal(string(b), e)
+	}
+	if run(append(args, "--format=json"), &out, &warn) == nil {
+		t.Fatal("overwrote invalid JSON")
+	}
+	after, _ := os.ReadFile(output)
+	if !bytes.Equal(b, after) {
+		t.Fatal("history changed")
+	}
+}
+
+func TestSecurityAndFallback(t *testing.T) {
+	dir, g := repository(t)
+	g("commit", "--allow-empty", "-m", "fix: second", "-m", strings.Repeat("a", 17000))
+	g("commit", "--allow-empty", "-m", "fix: third", "-m", strings.Repeat("b", 17000))
+	var calls atomic.Int32
+	key := strings.Repeat("Z", 32)
+	t.Setenv("GITSCRIBE_LLM_API_KEY", key)
+	t.Setenv("GITSCRIBE_AI", "true")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+key {
+			t.Error("missing credential")
+		}
+		content := `{"items":[{"ids":[0],"text":"AI rewrite"}]}`
+		switch calls.Add(1) {
+		case 2:
+			content = "invalid"
+		case 4:
+			content = fmt.Sprintf(`{"items":[{"ids":[0],"text":"%s"}]}`, strings.Repeat(`\u005a`, 32))
+		case 3:
+			content = fmt.Sprintf(`{"items":[{"ids":[0],"text":"%s"}]}`, key)
+		}
+		json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": content}}}})
+	}))
+	defer srv.Close()
+	write(t, filepath.Join(dir, ".gitscribe.yaml"), "ai: true\nllm_base_url: "+srv.URL)
+	args := []string{"generate", "--repo", dir, "--dry-run"}
+	var out, warn bytes.Buffer
+	if e := run(args, &out, &warn); e != nil {
+		t.Fatal(e)
+	}
+	offline := out.String()
+	if !strings.Contains(offline, "first") || !strings.Contains(offline, "second") || !strings.Contains(offline, "third") {
+		t.Fatal(offline)
+	}
+	if e := run(append(args, "--ai"), &out, &warn); e == nil || calls.Load() != 0 {
+		t.Fatal("unauthorized request")
+	}
+	for _, want := range []int32{2, 3, 4} {
+		out.Reset()
+		warn.Reset()
+		e := run(append(args, "--ai", "--llm-base-url", srv.URL), &out, &warn)
+		if e != nil || out.String() != offline || !strings.Contains(warn.String(), "warning") || strings.Contains(warn.String()+out.String(), key) || calls.Load() != want {
+			t.Fatal("fallback or credential handling failed", e, calls.Load())
+		}
+	}
+}
+
+// Keep developer and CI settings out of tests, particularly real AI endpoints.
+func TestMain(m *testing.M) {
+	for _, entry := range os.Environ() {
+		name, _, _ := strings.Cut(entry, "=")
+		if strings.HasPrefix(strings.ToUpper(name), "GITSCRIBE_") {
+			os.Unsetenv(name)
+		}
+	}
+	os.Exit(m.Run())
+}
+
+func TestGenerateHelp(t *testing.T) {
+	var out, help bytes.Buffer
+	if err := run([]string{"generate", "--help"}, &out, &help); err != nil || !strings.Contains(help.String(), "Usage: gitscribe generate [flags]") || !strings.Contains(help.String(), "-dry-run") {
+		t.Fatal(err, help.String())
+	}
+}

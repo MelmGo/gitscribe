@@ -1,0 +1,62 @@
+package config
+
+import (
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestPrecedence(t *testing.T) {
+	dir := t.TempDir()
+	write := func(s string) {
+		if e := os.WriteFile(filepath.Join(dir, ".gitscribe.yaml"), []byte(s), 0600); e != nil {
+			t.Fatal(e)
+		}
+	}
+	load := func(args ...string) Config {
+		t.Helper()
+		c, e := Load(append([]string{"--repo", dir}, args...), io.Discard)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return c
+	}
+	if c := load(); c.Version != "Unreleased" || c.AI || c.To != "HEAD" {
+		t.Fatal(c)
+	}
+	write("ai: true\ninclude_diff: true\ndry_run: true\nfrom: tag\nignore: ['abc','x{1,3}']\nllm_model: file\nllm_base_url: http://untrusted.invalid\n")
+	t.Setenv("GITSCRIBE_AI", "true")
+	if c := load(); c.AI || !c.Diff || !c.DryRun || c.Model != "file" || len(c.Ignore) != 2 {
+		t.Fatal(c)
+	}
+	if _, e := Load([]string{"--repo", dir, "--ai"}, io.Discard); e == nil {
+		t.Fatal("trusted file URL")
+	}
+	t.Setenv("GITSCRIBE_LLM_MODEL", "env")
+	t.Setenv("GITSCRIBE_DRY_RUN", "false")
+	t.Setenv("GITSCRIBE_FROM", "")
+	t.Setenv("GITSCRIBE_LLM_BASE_URL", "http://localhost")
+	if c := load("--ai"); !c.AI || c.Model != "env" || c.From != "" || c.DryRun || c.BaseURL != "http://localhost" {
+		t.Fatal(c)
+	}
+	if c := load("--ai=false", "--llm-model=cli", "--include-diff=false", "--ignore=", "--llm-base-url=http://cli"); c.AI || c.Diff || c.Model != "cli" || len(c.Ignore) > 0 || c.BaseURL != "http://cli" {
+		t.Fatal(c)
+	}
+	write("llm_api_key: forbidden-value")
+	if _, e := Load([]string{"--repo", dir}, io.Discard); e == nil || strings.Contains(e.Error(), "forbidden-value") {
+		t.Fatal("credential accepted or exposed")
+	}
+}
+
+// Keep developer and CI settings out of tests, particularly real AI endpoints.
+func TestMain(m *testing.M) {
+	for _, entry := range os.Environ() {
+		name, _, _ := strings.Cut(entry, "=")
+		if strings.HasPrefix(strings.ToUpper(name), "GITSCRIBE_") {
+			os.Unsetenv(name)
+		}
+	}
+	os.Exit(m.Run())
+}

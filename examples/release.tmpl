@@ -1,0 +1,4 @@
+## {{.Version}}
+{{range .Notes}}
+- **{{.Section}}** {{.Text}}{{if .Migration}}
+  - {{.Migration}}{{end}}{{end}}

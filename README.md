@@ -1,0 +1,107 @@
+# GitScribe
+
+GitScribe turns local Git history into a changelog. It runs offline by default. AI rewriting is optional and uses a Chat Completions endpoint.
+
+## Install and try it
+
+Use Go 1.23+ and Git 2.28+ on PATH. From the source checkout run
+
+```sh
+go install ./cmd/gitscribe
+# Put $(go env GOPATH)/bin on PATH, or build directly
+go build -o gitscribe ./cmd/gitscribe
+./gitscribe generate --repo /path/to/project --dry-run
+```
+
+Run `sh examples/demo.sh` from this checkout for a self-contained, offline example. It creates a temporary repository with fixed dates, writes release 1.0.0, tags it, then prepends 1.0.1. The output shows the CSV quoting fix above the original CSV export feature. The script removes the temporary directory on exit.
+
+## Usage
+
+```sh
+gitscribe generate --help
+gitscribe generate --from v1.0.0 --to main --release-version 1.1.0
+gitscribe generate --ignore '^Merge ,^chore: release' --dry-run
+gitscribe generate --format json --output releases.json
+gitscribe generate --format custom --template examples/release.tmpl --dry-run
+```
+
+The revision range is exclusive at the start and inclusive at the end. Tags, branches and commit IDs work at either end. An omitted start uses the closest reachable tag from `git describe --tags --abbrev=0` at the selected end. With no reachable tag the entire reachable history is included, including root commits. A tag at the end produces an empty range. GitScribe uses topological Git log order and adds no wall-clock timestamp.
+
+## Configuration
+
+Explicit CLI values win over environment values, then `.gitscribe.yaml`, then defaults. Boolean flags take `--dry-run=false` syntax. Empty string overrides such as `--ignore=` and `GITSCRIBE_FROM=''` clear inherited values. Empty required fields and invalid booleans produce errors. YAML accepts hyphens or underscores. Quote strings that look like numbers. Unknown fields are rejected.
+
+| Flag | Environment | YAML | Default and meaning |
+|---|---|---|---|
+| `--repo` | GITSCRIBE_REPO | repo | `.` Git directory |
+| `--from` | GITSCRIBE_FROM | from | automatic tag |
+| `--to` | GITSCRIBE_TO | to | HEAD |
+| `--release-version` | GITSCRIBE_RELEASE_VERSION | release_version | Unreleased |
+| `--output` | GITSCRIBE_OUTPUT | output | CHANGELOG.md |
+| `--format` | GITSCRIBE_FORMAT | format | markdown, also json or custom |
+| `--template` | GITSCRIBE_TEMPLATE | template | empty, required for custom |
+| `--dry-run` | GITSCRIBE_DRY_RUN | dry_run | false, print only the new release |
+| `--ignore` | GITSCRIBE_IGNORE | ignore | empty, comma-separated Go regexes on subjects or a YAML list |
+| `--ai` | ignored | ignored | false, CLI consent only |
+| `--lang` | GITSCRIBE_LANG | lang | en, AI language |
+| `--include-diff` | GITSCRIBE_INCLUDE_DIFF | include_diff | false, AI patches |
+| `--llm-base-url` | GITSCRIBE_LLM_BASE_URL | llm_base_url | https://api.openai.com/v1 |
+| `--llm-model` | GITSCRIBE_LLM_MODEL | llm_model | gpt-4o-mini |
+| none | GITSCRIBE_LLM_API_KEY | forbidden | unset, optional bearer credential |
+
+GitScribe looks once for the YAML file in the CLI or environment repo directory, otherwise the current directory. A YAML repo value can select the working tree when neither higher level selected one. Relative paths, including output and template, are relative to the calling directory. Review repository configuration and templates before use, particularly file paths, the selected history and patch settings.
+
+```yaml
+release_version: "1.1.0"
+ignore:
+  - '^Merge '
+  - '^chore(\(release\))?: release'
+lang: ru
+include_diff: false
+```
+
+## Output and history
+
+Markdown uses Keep a Changelog headings. Features go to Added, fixes to Fixed, docs, chores, refactors, performance and tests to Changed, and remove/revert to Removed. A conventional `!` or a `BREAKING CHANGE:` footer takes precedence and goes to Breaking. Other subjects stay in Other. Empty sections are omitted. Merges and releases are included unless ignored.
+
+Markdown insertion preserves the preamble before the first level-two heading. JSON is a newest-first array of releases containing `version`, `commits` and `notes`. Each commit has `sha`, `short_sha`, `author`, `date` (author ISO date), `subject`, `body`, `type`, `section` and `text`. Notes carry short SHAs. Patches are never rendered. Use a separate output per format. Invalid JSON history leaves the file untouched.
+
+Custom output prepends one rendered Go text/template to any existing text. The root contains `.Version`, `.Commits` and `.Notes`. See [the sample](examples/release.tmpl) or use
+
+```gotemplate
+## {{.Version}}
+{{range .Commits}}- {{.Subject}} ({{.Short}}, {{.Author}}, {{.Date}})
+{{end}}
+```
+
+Every write adds a release, even for a repeated version. GitScribe renders before replacing the destination via a temporary file in the same directory. Run one writer at a time. Dry runs skip history and file writes.
+
+## Optional AI and credentials
+
+Only an explicit `--ai` authorizes requests. Repository YAML and environment settings cannot activate AI. When the effective endpoint comes from YAML, GitScribe refuses AI until you supply a trusted address with `--llm-base-url`. An environment endpoint overrides YAML and is trusted with CLI consent. Redirects are refused. Supply the key through a secret manager as GITSCRIBE_LLM_API_KEY. Never put it in flags, YAML or URLs. Use HTTPS for remote services. Plain HTTP exposes data in transit.
+
+```sh
+# OpenAI-compatible server, key already injected into the environment
+gitscribe generate --ai --llm-base-url https://api.openai.com/v1 --llm-model gpt-4o-mini --lang en --dry-run
+
+# Local Ollama with an installed model, without forwarding any inherited key
+GITSCRIBE_LLM_API_KEY='' gitscribe generate --ai --llm-base-url http://localhost:11434 --llm-model llama3.2 --lang ru --dry-run
+```
+
+The client appends /v1/chat/completions, accepting a base with or without /v1. Dry-run still contacts the server when AI is enabled. It sends subjects, bodies, categories and batch IDs. With `--include-diff` it sends up to 8 KiB of patch per commit, excluding go.sum, go.work.sum, package-lock.json, pnpm-lock.yaml, *.lock and similar files. Check for sensitive data first. Use `--include-diff=false` to override repository settings.
+
+Requests group up to 40 commits and 32,000 bytes of serialized items. The client retries HTTP 429 and 5xx twice within a 45-second overall deadline. The model groups related changes within a section and rewrites notes. Each ID must occur exactly once. Migration fields must quote a whole `Migration: ...` line in the associated breaking commit body. Review generated prose for factual accuracy, since structural validation cannot guarantee meaning in every language. An oversized commit, timeout, HTTP failure, missing coverage or invalid response discards all AI batches and prints a warning to stderr. The complete offline release is then written with normal success status. Configuration, Git and output errors remain fatal.
+
+## Docker and checks
+
+```sh
+docker build -t gitscribe .
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo:ro" gitscribe generate --dry-run
+go fmt ./...
+go test ./...
+go build ./...
+go vet ./...
+git diff --check
+```
+
+Use a writable mount for file output. Run the Go checks on Linux, macOS and Windows and the Alpine container smoke test on Linux.

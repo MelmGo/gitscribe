@@ -1,0 +1,70 @@
+package llm
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/MelmGo/gitscribe/internal/git"
+	"github.com/MelmGo/gitscribe/internal/parser"
+)
+
+func TestHTTP(t *testing.T) {
+	key := strings.Repeat("x", 24)
+	changes := []parser.Change{{Commit: git.Commit{Short: "a", Diff: "patch"}, Section: "Added"}}
+	for _, code := range []int{200, 429, 500, 400, 408, 307} {
+		t.Run(http.StatusText(code), func(t *testing.T) {
+			var count atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				n := count.Add(1)
+				b, _ := io.ReadAll(r.Body)
+				if r.URL.Path != "/v1/chat/completions" || r.Header.Get("Authorization") != "Bearer "+key || strings.Contains(string(b), key) || !strings.Contains(string(b), "patch") || !strings.Contains(string(b), "French") {
+					t.Error("request mismatch")
+				}
+				if code == 408 {
+					time.Sleep(150 * time.Millisecond)
+					return
+				}
+				if n == 1 && code != 200 {
+					w.Header().Set("Location", "/redirected")
+					w.WriteHeader(code)
+					return
+				}
+				json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": `{"items":[{"ids":[0],"text":"Bonjour"}]}`}}}})
+			}))
+			defer srv.Close()
+			c := Client{BaseURL: srv.URL + "/v1", Model: "mock", Key: key, Lang: "French"}
+			if code == 408 {
+				c.Timeout = 50 * time.Millisecond
+			}
+			got, e := c.Summarize(context.Background(), changes)
+			if code == 400 || code == 408 || code == 307 {
+				if e == nil || count.Load() > 1 {
+					t.Fatal("unexpected success or retry")
+				}
+				return
+			}
+			if e != nil || len(got) != 1 || got[0].Text != "Bonjour" || code != 200 && count.Load() != 2 {
+				t.Fatal(got, e)
+			}
+		})
+	}
+}
+
+func TestValidation(t *testing.T) {
+	changes := []parser.Change{{Commit: git.Commit{Body: "Migration: set A"}, Section: "Breaking"}}
+	for _, s := range []string{"", "{}", `{"items":[{"ids":[null],"text":"x"}]}`, `{"items":[{"ids":[0],"text":"Migration: invent"}]}`, `{"items":[]}`, `{"items":[{"ids":[0],"text":" "}]}`, `{"items":[{"ids":[0,0],"text":"x"}]}`, `{"items":[{"ids":[1],"text":"x"}]}`, `{"items":[{"ids":[0],"text":"x","migration":"Migration: set B"}]}`} {
+		if _, e := validate(s, changes); e == nil {
+			t.Fatal(s)
+		}
+	}
+	if _, e := validate(`{"items":[{"ids":[0],"text":"change","migration":"Migration: set A"}]}`, changes); e != nil {
+		t.Fatal(e)
+	}
+}
