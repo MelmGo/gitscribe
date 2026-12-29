@@ -84,7 +84,7 @@ Custom output prepends one rendered Go text/template to any existing text. The r
 
 Every write adds a release, even for a repeated version. GitScribe renders before replacing the destination via a temporary file in the same directory. Run one writer at a time. Dry runs skip history and file writes.
 
-Before encoding JSON or rendering a custom template, GitScribe checks every string in the new release for a nonempty `GITSCRIBE_LLM_API_KEY`, even when AI is disabled. A match stops generation without printing the release or changing the output file.
+Before escaping Markdown, GitScribe checks the version, note text and migration steps for a nonempty `GITSCRIBE_LLM_API_KEY`. For JSON and custom templates, it checks every string in the new release before rendering. These checks apply even when AI is disabled. A match stops generation without printing the release or changing the output file.
 
 ## Optional AI and credentials
 
