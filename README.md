@@ -95,7 +95,7 @@ llm_base_url: http://localhost:11434
 llm_model: llama3.2
 ```
 
-The client appends /v1/chat/completions, accepting a base with or without /v1. Dry-run still contacts the server when AI is enabled. It sends subjects, bodies, categories and batch IDs. With `--include-diff` it sends up to 8 KiB of patch per commit. Before applying this limit, GitScribe excludes go.sum, go.work.sum, package-lock.json, pnpm-lock.yaml, *.lock, .terraform.lock.hcl and similar files at any directory depth. Check for sensitive data first. Use `--include-diff=false` to override repository settings.
+The client appends /v1/chat/completions, accepting a base with or without /v1. Dry-run still contacts the server when AI is enabled. It sends subjects, bodies, categories and batch IDs. With `--include-diff` it sends up to 8 KiB of patch per commit. Before applying this limit, GitScribe excludes go.sum, go.work.sum, package-lock.json, pnpm-lock.yaml, *.lock, .terraform.lock.hcl and similar files at any directory depth, even when `--repo` points to a subdirectory. Check for sensitive data first. Use `--include-diff=false` to override repository settings.
 
 GitScribe checks the model, system prompt and all commit fields for the configured API key before JSON escaping. A match skips all AI requests, prints a warning to stderr and uses the offline changelog.
 

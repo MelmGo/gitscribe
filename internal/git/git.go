@@ -97,7 +97,7 @@ const DiffLimit = 8192
 func (l Local) patch(ctx context.Context, sha string) (string, error) {
 	args := []string{"show", "--format=", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", sha, "--"}
 	for _, name := range []string{"*.lock", "*.lockb", "go.sum", "go.work.sum", "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "packages.lock.json", "*.lock.json", "*.lock.yaml", "bun.lockb", "yarn.lock", "Cargo.lock", "Gemfile.lock", "composer.lock", "poetry.lock", "Pipfile.lock", "gradle.lockfile", ".terraform.lock.hcl"} {
-		args = append(args, ":(exclude,glob,icase)**/"+name)
+		args = append(args, ":(top,exclude,glob,icase)**/"+name)
 	}
 	cmd := l.command(ctx, args...)
 	out, e := cmd.StdoutPipe()
