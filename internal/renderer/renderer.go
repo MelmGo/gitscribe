@@ -28,13 +28,14 @@ func Offline(version string, changes []parser.Change) Release {
 	return r
 }
 
+var headingLine = regexp.MustCompile(`^ {0,3}##[ \t]`)
 var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 
 func firstMarkdownHeading(src []byte) int {
 	var fence []byte
 	for rest := src; len(rest) > 0; {
 		line, next, _ := bytes.Cut(rest, []byte("\n"))
-		if fence == nil && (bytes.HasPrefix(line, []byte("## ")) || bytes.HasPrefix(line, []byte("##\t"))) {
+		if fence == nil && headingLine.Match(line) {
 			return len(src) - len(rest)
 		}
 		rest = next
