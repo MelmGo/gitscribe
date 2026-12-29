@@ -288,6 +288,7 @@ func TestOfflineBreakingDescription(t *testing.T) {
 	for _, tc := range []struct{ body, want string }{
 		{"details\nBREAKING-CHANGE: remove /v1 endpoint  \r\nMore details", "update API — remove /v1 endpoint"},
 		{"BREAKING CHANGE: update API", "update API"},
+		{"<pre>\nBREAKING CHANGE: example\n</pre>\nBREAKING CHANGE: remove /v1 endpoint <!-- internal -->", "update API — remove /v1 endpoint"},
 		{"BREAKING CHANGE: feat: update API", "update API"},
 		{"BREAKING CHANGE:  \nBREAKING-CHANGE: remove /v1 endpoint", "update API — remove /v1 endpoint"},
 		{"BREAKING CHANGE:  \nMore details", "update API"},
