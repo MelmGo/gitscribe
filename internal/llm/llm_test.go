@@ -148,7 +148,7 @@ func TestMigrationText(t *testing.T) {
 	}
 }
 
-func TestMigrationFences(t *testing.T) {
+func TestMigrationVisibility(t *testing.T) {
 	const migration = "Migration: drop old table"
 	const response = `{"items":[{"ids":[0],"text":"Updated API","migration":"` + migration + `"}]}`
 	for _, tc := range []struct {
@@ -162,6 +162,11 @@ func TestMigrationFences(t *testing.T) {
 		{"```sql\r\nexample\r\n```\r\n" + migration + "\r\n", true},
 		{"~~~\n" + migration + "\n~~~~\n" + migration, true},
 		{migration + "\n```", true},
+		{"```bad` <!--\n" + migration + "\n-->", false},
+		{"Details <!--\r\n" + migration + "\r\n-->", false},
+		{"<!-- one --> <!-- two\n" + migration, false},
+		{"<!--\n~~~\n-->\n" + migration, true},
+		{"~~~\n<!--\n~~~\n" + migration, true},
 	} {
 		changes := parser.Parse([]git.Commit{{Subject: "feat!: update API", Body: tc.body}}, nil)
 		if _, err := validate(response, changes); (err == nil) != tc.valid {

@@ -60,18 +60,24 @@ next:
 
 var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 
-// BodyLines returns commit body lines outside Markdown code fences.
+// BodyLines returns whole lines outside Markdown code fences and HTML comments.
 func BodyLines(body string) iter.Seq[string] {
+	return bodyLines(body, false)
+}
+
+// Footer descriptions can stop at a comment. Migration evidence requires a whole line.
+func bodyLines(body string, includePrefix bool) iter.Seq[string] {
 	return func(yield func(string) bool) {
 		rest := body
 		var fence string
+		inComment := false
 		for rest != "" {
 			line, next, newline := strings.Cut(rest, "\n")
 			rest = next
 			if newline {
 				line = strings.TrimSuffix(line, "\r")
 			}
-			if m := fenceLine.FindStringSubmatch(line); m != nil {
+			if m := fenceLine.FindStringSubmatch(line); !inComment && m != nil {
 				marker, tail := m[1], m[2]
 				if fence == "" {
 					if marker[0] != '`' || !strings.Contains(tail, "`") {
@@ -79,10 +85,34 @@ func BodyLines(body string) iter.Seq[string] {
 					}
 				} else if strings.HasPrefix(marker, fence) && strings.Trim(tail, " \t\r") == "" {
 					fence = ""
+					continue
+				}
+			}
+			if fence != "" {
+				continue
+			}
+			if inComment || strings.Contains(line, "<!--") {
+				if includePrefix && !inComment {
+					prefix, _, _ := strings.Cut(line, "<!--")
+					if !yield(prefix) {
+						return
+					}
+				}
+				for {
+					delimiter := "<!--"
+					if inComment {
+						delimiter = "-->"
+					}
+					_, tail, found := strings.Cut(line, delimiter)
+					if !found {
+						break
+					}
+					inComment = !inComment
+					line = tail
 				}
 				continue
 			}
-			if fence == "" && !yield(line) {
+			if !yield(line) {
 				return
 			}
 		}
@@ -90,10 +120,10 @@ func BodyLines(body string) iter.Seq[string] {
 }
 
 // BreakingFooter returns the first nonempty description and whether any
-// breaking marker occurs outside fenced code, even one without a description.
+// breaking marker occurs outside fenced code or comments, even an empty one.
 func BreakingFooter(body string) (string, bool) {
 	found := false
-	for line := range BodyLines(body) {
+	for line := range bodyLines(body, true) {
 		if prefix := breaking.FindString(line); prefix != "" {
 			found = true
 			if description := strings.TrimSpace(line[len(prefix):]); description != "" {

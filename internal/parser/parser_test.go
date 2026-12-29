@@ -46,8 +46,9 @@ func TestParse(t *testing.T) {
 	}
 }
 
-func TestBreakingFences(t *testing.T) {
+func TestBreakingVisibility(t *testing.T) {
 	for _, tc := range []struct{ name, body, section string }{
+		{"HTML comment", "<!--\nBREAKING CHANGE: example\n-->", "Changed"},
 		{"backticks", "```text\nBREAKING CHANGE: example\n```", "Changed"},
 		{"tildes", "~~~\nBREAKING-CHANGE: example\n~~~", "Changed"},
 		{"after backticks", "```\nBREAKING-CHANGE: example\n```\nBREAKING CHANGE: real", "Breaking"},
@@ -61,5 +62,11 @@ func TestBreakingFences(t *testing.T) {
 				t.Fatalf("want %s, got %+v", tc.section, got)
 			}
 		})
+	}
+}
+
+func TestBreakingFooterBeforeComment(t *testing.T) {
+	if got, found := BreakingFooter("BREAKING CHANGE: remove v1 <!-- internal -->"); !found || got != "remove v1" {
+		t.Fatalf("got %q, found %v", got, found)
 	}
 }
