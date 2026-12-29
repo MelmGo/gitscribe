@@ -49,6 +49,15 @@ func TestPreambleWithoutHeading(t *testing.T) {
 	}
 }
 
+func TestMarkdownUnclosedComment(t *testing.T) {
+	const preamble = "# Changelog\n\n"
+	const draft = "<!-- draft\n## Example"
+	got, err := Render(Offline("v2", nil), "markdown", "", []byte(preamble+draft))
+	if want := preamble + "## [v2]\n\n" + draft; err != nil || string(got) != want {
+		t.Fatalf("got %q, want %q, err %v", got, want, err)
+	}
+}
+
 func TestMarkdownPreamble(t *testing.T) {
 	const setext = "[1.0.0]\r\n  ------- \r\n\r\n- Original note\r\n\r\n"
 	const earlier = "[0.9.0]\n-------\n\n- Earlier note"

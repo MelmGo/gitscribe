@@ -55,18 +55,22 @@ var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 func markdownInsertionPoint(src []byte) int {
 	var fence []byte
 	fenceStart := -1
-	inComment := false
+	commentOffset := -1
 	rest := bytes.TrimPrefix(src, []byte("\uFEFF"))
 	rest = rest[len(yamlFrontMatter.Find(rest)):]
 	for len(rest) > 0 {
 		line, next, _ := bytes.Cut(rest, []byte("\n"))
-		if inComment || (fence == nil && commentStart.Match(line)) {
-			inComment = !bytes.Contains(line, []byte("-->"))
-			rest = next
-			continue
-		}
 		offset := len(src) - len(rest)
 		rest = next
+		if commentOffset < 0 && fence == nil && commentStart.Match(line) {
+			commentOffset = offset
+		}
+		if commentOffset >= 0 {
+			if bytes.Contains(line, []byte("-->")) {
+				commentOffset = -1
+			}
+			continue
+		}
 		if fence == nil && headingLine.Match(line) {
 			return offset
 		}
@@ -91,6 +95,9 @@ func markdownInsertionPoint(src []byte) int {
 			fence = nil
 			fenceStart = -1
 		}
+	}
+	if commentOffset >= 0 {
+		return commentOffset
 	}
 	return fenceStart
 }
