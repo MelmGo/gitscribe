@@ -164,19 +164,30 @@ func Load(args []string, help io.Writer) (Config, error) {
 // [:digit:] can also contain ] without closing the surrounding class.
 const ignoreClass = `\[\^?\]?(?:\\(?s:.)|\[:\^?[a-z]+:\]|[^\\\]])*\]`
 
-// Quoted brackets are literal. Stop at a list separator if there is no \E.
-const ignoreQuote = `\\Q(?:[^,\\]|\\[^E])*(?:\\E)?`
+// Without a closing \E, stop at the next unescaped separator.
+const ignoreQuote = `\\Q(?:[^,\\]|\\[^E])*`
 
 // Consume escapes, character classes and counted repetitions before separators.
 var ignoreToken = regexp.MustCompile(ignoreQuote + `|\\.|` + ignoreClass + `|\{[0-9]+,[0-9]*\}|,`)
 
 func splitIgnore(s string) []string {
 	var patterns []string
+	// Avoid scanning the remaining list for every unclosed \Q.
+	lastEnd := strings.LastIndex(s, `\E`)
 	start := 0
-	for _, token := range ignoreToken.FindAllStringIndex(s, -1) {
-		if s[token[0]] == ',' {
-			patterns = append(patterns, s[start:token[0]])
-			start = token[1]
+	for pos := 0; pos < len(s); {
+		token := ignoreToken.FindStringIndex(s[pos:])
+		if token == nil {
+			break
+		}
+		i := pos + token[0]
+		pos += token[1]
+		if s[i] == ',' {
+			patterns = append(patterns, s[start:i])
+			start = pos
+		} else if i < lastEnd && strings.HasPrefix(s[i:], `\Q`) {
+			// Go treats everything through the first \E as literal, including commas.
+			pos = i + strings.Index(s[i:], `\E`) + 2
 		}
 	}
 	return append(patterns, s[start:])

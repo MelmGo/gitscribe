@@ -162,3 +162,53 @@ func TestSplitIgnoreQuotedBracket(t *testing.T) {
 		t.Fatalf("unexpected patterns: %q", got)
 	}
 }
+
+func TestIgnoreQuotedCommaSources(t *testing.T) {
+	const patterns = `^\Qrelease, stable\E$,^Merge`
+	commits := []git.Commit{
+		{Subject: "release, stable"}, {Subject: "Merge branch"},
+		{Subject: "release"}, {Subject: "release, beta"},
+	}
+	for _, tc := range []struct {
+		name, yaml, env string
+		args            []string
+	}{
+		{"CLI", "", "", []string{"--ignore", patterns}},
+		{"env", "", patterns, nil},
+		{"YAML string", "ignore: '" + patterns + "'", "", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if tc.yaml != "" {
+				if err := os.WriteFile(filepath.Join(dir, ".gitscribe.yaml"), []byte(tc.yaml), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.env != "" {
+				t.Setenv("GITSCRIBE_IGNORE", tc.env)
+			}
+			c, err := Load(append([]string{"--repo", dir}, tc.args...), io.Discard)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := parser.Parse(commits, c.Ignore)
+			if len(got) != 2 || got[0].Subject != "release" || got[1].Subject != "release, beta" {
+				t.Fatalf("remaining changes: %+v", got)
+			}
+		})
+	}
+}
+
+func TestSplitIgnoreUnclosedQuote(t *testing.T) {
+	got := splitIgnore(`^\Qrelease,^Merge`)
+	if len(got) != 2 || got[0] != `^\Qrelease` || got[1] != "^Merge" {
+		t.Fatalf("unexpected patterns: %q", got)
+	}
+}
+
+func TestSplitIgnoreQuoteBoundaries(t *testing.T) {
+	got := splitIgnore(`\Qa,b\E,\Qc,d\E,\Qe,f`)
+	if len(got) != 4 || got[0] != `\Qa,b\E` || got[1] != `\Qc,d\E` || got[2] != `\Qe` || got[3] != "f" {
+		t.Fatalf("unexpected patterns: %q", got)
+	}
+}
