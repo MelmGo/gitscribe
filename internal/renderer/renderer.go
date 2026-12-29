@@ -52,8 +52,9 @@ var setextUnderline = regexp.MustCompile(`^ {0,3}-+[ \t]*\r?$`)
 var commentStart = regexp.MustCompile(`^ {0,3}<!--`)
 var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 
-func firstMarkdownHeading(src []byte) int {
+func markdownInsertionPoint(src []byte) int {
 	var fence []byte
+	fenceStart := -1
 	inComment := false
 	rest := bytes.TrimPrefix(src, []byte("\uFEFF"))
 	rest = rest[len(yamlFrontMatter.Find(rest)):]
@@ -84,12 +85,14 @@ func firstMarkdownHeading(src []byte) int {
 			// Backtick fence info strings cannot contain backticks.
 			if marker[0] != '`' || !bytes.ContainsRune(tail, '`') {
 				fence = marker
+				fenceStart = offset
 			}
 		} else if bytes.HasPrefix(marker, fence) && len(bytes.Trim(tail, " \t\r")) == 0 {
 			fence = nil
+			fenceStart = -1
 		}
 	}
-	return -1
+	return fenceStart
 }
 
 func escapeCommentOpeners(text string) string {
@@ -133,7 +136,7 @@ func Render(r Release, format, path string, old []byte) ([]byte, error) {
 		if len(old) == 0 {
 			b.WriteString("# Changelog\n\n")
 		} else {
-			pos := firstMarkdownHeading(old)
+			pos := markdownInsertionPoint(old)
 			if pos >= 0 {
 				b.Write(old[:pos])
 				old = old[pos:]
