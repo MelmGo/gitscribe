@@ -848,3 +848,38 @@ func TestUpgradeNotes(t *testing.T) {
 		})
 	}
 }
+
+func TestPythonLocksExcludedBeforeDiffLimit(t *testing.T) {
+	dir, g := repository(t)
+	nested := filepath.Join(dir, "nested")
+	if err := os.Mkdir(nested, 0700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "pylock.toml"), strings.Repeat("# root-lock\n", 1000))
+	write(t, filepath.Join(nested, "pylock.dev.toml"), strings.Repeat("# nested-lock\n", 1000))
+	write(t, filepath.Join(dir, "z.py"), "print(42)\n"+strings.Repeat("# padding\n", 1000))
+	g("add", "-f", ".")
+	g("commit", "-m", "feat: add Python source and locks")
+
+	for _, path := range []string{dir, nested} {
+		commits, err := git.Local(path).History(context.Background(), "HEAD^", "HEAD", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(commits) != 1 {
+			t.Fatalf("%s: got %d commits, want 1", path, len(commits))
+		}
+		diff := commits[0].Diff
+		for _, excluded := range []string{"pylock.toml", "pylock.dev.toml", "root-lock", "nested-lock"} {
+			if strings.Contains(diff, excluded) {
+				t.Errorf("%s: diff contains %q", path, excluded)
+			}
+		}
+		if !strings.Contains(diff, "z.py") || !strings.Contains(diff, "+print(42)") {
+			t.Errorf("%s: missing Python source change", path)
+		}
+		if len(diff) != git.DiffLimit {
+			t.Errorf("%s: got %d diff bytes, want %d", path, len(diff), git.DiffLimit)
+		}
+	}
+}
