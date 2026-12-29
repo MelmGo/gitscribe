@@ -64,6 +64,8 @@ include_diff: false
 
 ## Output and history
 
+GitScribe requests UTF-8 from `git log` so author names, subjects and commit bodies retain their original text regardless of `i18n.logOutputEncoding`.
+
 Markdown uses Keep a Changelog headings. GitScribe matches Conventional Commit types case-insensitively and stores recognized types in lowercase. Features go to Added, fixes to Fixed, docs, chores, refactors, performance and tests to Changed, and remove/revert to Removed. A conventional `!` or a footer marked `BREAKING CHANGE:` or `BREAKING-CHANGE:` takes precedence and goes to Breaking. Other subjects stay in Other. Empty sections are omitted. Merges and releases are included unless ignored.
 
 Offline notes, including those written after an AI failure, append the first nonempty description on a breaking footer line unless it repeats the subject text. For example, `feat: update API` with `BREAKING CHANGE: remove /v1 endpoint` appears as `update API — remove /v1 endpoint` under Breaking.

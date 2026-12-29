@@ -560,3 +560,41 @@ func TestBreakingDescriptionOnHTTPFailure(t *testing.T) {
 		t.Fatalf("called=%t, warning=%q, output=%q", called.Load(), warn.String(), fallback.String())
 	}
 }
+
+func TestGitLogEncoding(t *testing.T) {
+	dir, g := repository(t)
+	const author = "Анна Орлова"
+	const subject = "Обновить поиск"
+	const description = "Удалён старый фильтр"
+	const body = "BREAKING CHANGE: " + description
+	g("config", "i18n.logOutputEncoding", "ISO-8859-5")
+	g("commit", "--allow-empty", "--author", author+" <anna@example.invalid>", "-m", subject, "-m", body)
+
+	generate := func(format string) string {
+		t.Helper()
+		var out bytes.Buffer
+		args := []string{"generate", "--repo", dir, "--from", "HEAD^", "--dry-run", "--format", format}
+		if err := run(args, &out, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		if strings.ContainsRune(out.String(), '\uFFFD') {
+			t.Errorf("replacement character in %s: %s", format, out.String())
+		}
+		return out.String()
+	}
+	want := "- " + subject + " — " + description + " (" + g("rev-parse", "--short", "HEAD") + ")\n"
+	if md := generate("markdown"); !strings.Contains(md, want) {
+		t.Errorf("unexpected Markdown: %s", md)
+	}
+	var releases []struct{ Commits []git.Commit }
+	if err := json.Unmarshal([]byte(generate("json")), &releases); err != nil {
+		t.Fatal(err)
+	}
+	if len(releases) != 1 || len(releases[0].Commits) != 1 {
+		t.Fatalf("expected one release with one commit: %+v", releases)
+	}
+	c := releases[0].Commits[0]
+	if c.Author != author || c.Subject != subject || c.Body != body+"\n" {
+		t.Errorf("unexpected commit: %+v", c)
+	}
+}
