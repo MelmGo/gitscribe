@@ -402,13 +402,13 @@ func TestDiffFromSubdirectoryExcludesRepositoryLocks(t *testing.T) {
 }
 
 func TestMigrationNotes(t *testing.T) {
-	dir, g := repository(t)
-	g("commit", "--allow-empty", "-m", "feat!: update API", "-m", "~~~sql\nMigration: drop old table\n~~~\n<!--\nMigration: remove legacy.yaml\n-->\n<pre>\nMigration: remove index\n</pre>\n<SCRIPT type=\"text/javascript\">\nMigration: reset database\n</script>\nMigration: dbmate up\nMigration: goose up\nMigration: sqitch deploy\nMigration: use la API nueva\n<style>\nMigration: delete config.yaml\n</style>\n<STYLE media=\"screen\">\nMigration: delete config.yaml\n</style>\nMigration: rename settings.yaml\n<style>\nMigration: delete config.yaml")
-	args := []string{"generate", "--repo", dir, "--dry-run", "--lang", "es"}
-	var offline, stderr bytes.Buffer
-	if err := run(append(args, "--ai=false"), &offline, &stderr); err != nil {
-		t.Fatal(err)
-	}
+	const body = `<TeMpLaTe id="example">
+<template></template>
+Migration: delete old data
+</TEMPLATE>
+Migration: keep old data
+` + "~~~sql\nMigration: drop old table\n~~~\n<!--\nMigration: remove legacy.yaml\n-->\n<pre>\nMigration: remove index\n</pre>\n<SCRIPT type=\"text/javascript\">\nMigration: reset database\n</script>\nMigration: dbmate up\nMigration: goose up\nMigration: sqitch deploy\nMigration: use la API nueva\n<style>\nMigration: delete config.yaml\n</style>\n<STYLE media=\"screen\">\nMigration: delete config.yaml\n</style>\nMigration: rename settings.yaml\n<style>\nMigration: delete config.yaml"
+	check := migrationChecker(t, body)
 	for _, tc := range []struct {
 		name, text, migration string
 		fallback              bool
@@ -425,6 +425,8 @@ func TestMigrationNotes(t *testing.T) {
 		{"HTML comment", "Se actualizó la API", "Migration: remove legacy.yaml", true},
 		{"HTML example", "Se actualizó la API", "Migration: remove index", true},
 		{"HTML script", "Updated API", "Migration: reset database", true},
+		{"nested template", "Updated API", "Migration: delete old data", true},
+		{"confirmed after template", "Updated API", "Migration: keep old data", false},
 		{"HTML style", "Updated API", "Migration: delete config.yaml", true},
 		{"confirmed after style", "Updated API", "Migration: rename settings.yaml", false},
 		{"confirmed sqitch", "Updated API", "Migration: sqitch deploy", false},
@@ -433,23 +435,41 @@ func TestMigrationNotes(t *testing.T) {
 		{"confirmed", "Se actualizó la API", "Migration: use la API nueva", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				content := fmt.Sprintf(`{"items":[{"ids":[0],"text":%q,"migration":%q},{"ids":[1],"text":"Primera función"}]}`, tc.text, tc.migration)
-				json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": content}}}})
-			}))
-			defer srv.Close()
-			var out, warn bytes.Buffer
-			if err := run(append(args, "--ai", "--llm-base-url", srv.URL), &out, &warn); err != nil {
-				t.Fatal(err)
-			}
-			if tc.fallback {
-				if !strings.Contains(warn.String(), "warning") || out.String() != offline.String() || strings.Contains(out.String(), tc.text) || (tc.migration != "" && strings.Contains(out.String(), tc.migration)) {
-					t.Fatal(out.String(), warn.String())
-				}
-			} else if warn.Len() != 0 || !strings.Contains(out.String(), tc.text) || !strings.Contains(out.String(), tc.migration) {
+			check(t, tc.text, tc.migration, tc.fallback)
+		})
+	}
+	t.Run("unclosed template", func(t *testing.T) {
+		migrationChecker(t, "<template>\nMigration: delete old data")(t, "Updated API", "Migration: delete old data", true)
+	})
+}
+
+func migrationChecker(t *testing.T, body string) func(*testing.T, string, string, bool) {
+	t.Helper()
+	dir, g := repository(t)
+	g("commit", "--allow-empty", "-m", "feat!: update API", "-m", body)
+	args := []string{"generate", "--repo", dir, "--dry-run", "--lang", "es"}
+	var offline, stderr bytes.Buffer
+	if err := run(append(args, "--ai=false"), &offline, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	return func(t *testing.T, note, migration string, fallback bool) {
+		t.Helper()
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			content := fmt.Sprintf(`{"items":[{"ids":[0],"text":%q,"migration":%q},{"ids":[1],"text":"Primera función"}]}`, note, migration)
+			json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": content}}}})
+		}))
+		defer srv.Close()
+		var out, warn bytes.Buffer
+		if err := run(append(args, "--ai", "--llm-base-url", srv.URL), &out, &warn); err != nil {
+			t.Fatal(err)
+		}
+		if fallback {
+			if !strings.Contains(warn.String(), "warning") || out.String() != offline.String() || strings.Contains(out.String(), note) || (migration != "" && strings.Contains(out.String(), migration)) {
 				t.Fatal(out.String(), warn.String())
 			}
-		})
+		} else if warn.Len() != 0 || !strings.Contains(out.String(), note) || !strings.Contains(out.String(), migration) {
+			t.Fatal(out.String(), warn.String())
+		}
 	}
 }
 

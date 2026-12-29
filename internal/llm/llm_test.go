@@ -217,6 +217,16 @@ func TestMigrationVisibility(t *testing.T) {
 		body  string
 		valid bool
 	}{
+		{"<template>\n" + migration + "\n</template>", false},
+		{"<template>\n" + migration, false},
+		{"<template><textarea></template></textarea>\n" + migration + "\n</template>", false},
+		{"<template><iframe></template></iframe>\n" + migration + "\n</template>", false},
+		{"<template><title></template></title></template>\n" + migration, true},
+		{"<template><template></template>\n" + migration, false},
+		{"<template></pre><!-- </template> --><script></template></script>\n" + migration, false},
+		{"<template title=\"</template>\">\n" + migration, false},
+		{"<template><pre></pre></template>\r\n" + migration, true},
+		{"<template-example>\n" + migration, true},
 		{"<pre>\n" + migration + "\n</pre>", false},
 		{"<PRE class=\"sql\">\r\n" + migration + "\r\n</PRE>", false},
 		{"<pre>\n" + migration, false},
