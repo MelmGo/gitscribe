@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MelmGo/gitscribe/internal/llm"
 	"github.com/MelmGo/gitscribe/internal/parser"
 )
 
@@ -191,5 +192,44 @@ func TestJSONHistoryPreservesExtraFields(t *testing.T) {
 	}
 	if len(history) != 2 || history[0].Version != "v2" || history[1].Version != "v1" || history[1].Metadata["build"] != 42 {
 		t.Fatal(string(data))
+	}
+}
+
+func TestCommentOpenersInReleaseNotes(t *testing.T) {
+	const history = "## [v1]\r\n<!-- preserved -->\r\n- old"
+	const later = "\n### Other\n\n- visible (def)\n\n"
+	path := filepath.Join(t.TempDir(), "tpl")
+	if err := os.WriteFile(path, []byte("{{with index .Notes 0}}{{.Text}}|{{.Migration}}{{end}}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name    string
+		release Release
+		want    string
+	}{
+		{"offline", Offline("v2", []parser.Change{{Section: "Fixed", Text: "<!-- скрытый текст"}}),
+			"### Fixed\n\n- &lt;!-- скрытый текст ()\n"},
+		{"llm", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", SHAs: []string{"abc"}, Text: "one <!-- two <!--", Migration: "<!-- migrate"}}},
+			"### Breaking\n\n- one &lt;!-- two &lt;!-- (abc)\n  - &lt;!-- migrate\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := tc.release
+			r.Notes = append(r.Notes, llm.Note{Section: "Other", Text: "visible", SHAs: []string{"def"}})
+			original := r.Notes[0]
+			md, err := Render(r, "markdown", "", []byte(history))
+			if err != nil || string(md) != "## [v2]\n\n"+tc.want+later+history {
+				t.Errorf("markdown = %q, err = %v", md, err)
+			}
+			data, err := Render(r, "json", "", nil)
+			var releases []Release
+			if err != nil || json.Unmarshal(data, &releases) != nil || len(releases) != 1 || len(releases[0].Notes) != 2 ||
+				releases[0].Notes[0].Text != original.Text || releases[0].Notes[0].Migration != original.Migration {
+				t.Errorf("json = %s, err = %v", data, err)
+			}
+			custom, err := Render(r, "custom", path, nil)
+			if err != nil || string(custom) != original.Text+"|"+original.Migration {
+				t.Errorf("custom = %q, err = %v", custom, err)
+			}
+		})
 	}
 }

@@ -79,6 +79,10 @@ func firstMarkdownHeading(src []byte) int {
 	return -1
 }
 
+func escapeCommentOpeners(text string) string {
+	return strings.ReplaceAll(text, "<!--", "&lt;!--")
+}
+
 func Render(r Release, format, path string, old []byte) ([]byte, error) {
 	var b bytes.Buffer
 	switch format {
@@ -137,9 +141,9 @@ func Render(r Release, format, path string, old []byte) ([]byte, error) {
 					fmt.Fprintf(&b, "\n### %s\n\n", section)
 					first = false
 				}
-				fmt.Fprintf(&b, "- %s (%s)\n", n.Text, strings.Join(n.SHAs, ", "))
+				fmt.Fprintf(&b, "- %s (%s)\n", escapeCommentOpeners(n.Text), strings.Join(n.SHAs, ", "))
 				if n.Migration != "" {
-					fmt.Fprintf(&b, "  - %s\n", n.Migration)
+					fmt.Fprintf(&b, "  - %s\n", escapeCommentOpeners(n.Migration))
 				}
 			}
 		}
