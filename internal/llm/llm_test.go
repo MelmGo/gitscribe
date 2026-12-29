@@ -165,6 +165,17 @@ func TestMigrationVisibility(t *testing.T) {
 		body  string
 		valid bool
 	}{
+		{"<pre>\n" + migration + "\n</pre>", false},
+		{"<PRE class=\"sql\">\r\n" + migration + "\r\n</PRE>", false},
+		{"<pre>\n" + migration, false},
+		{"<pre>\nexample\n</pre>\n" + migration, true},
+		{"<pre>\n~~~\n</pre>\n" + migration, true},
+		{"<!-- <pre> -->\n" + migration, true},
+		{"~~~\n<pre>\n~~~\n" + migration, true},
+		{"<pre><!-- </pre> -->\n" + migration + "\n</pre>", false},
+		{`<pre title="</pre>">` + "\n" + migration + "\n</pre>", false},
+		{"<pre>\n</pre\n>\n" + migration, true},
+		{"<prefix>\n" + migration, true},
 		{"```sql\n" + migration + "\n```", false},
 		{"~~~sql\r\n" + migration + "\r\n~~~", false},
 		{"  ````\n```\n" + migration, false},

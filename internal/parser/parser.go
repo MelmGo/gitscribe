@@ -60,7 +60,41 @@ next:
 
 var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 
-// BodyLines returns whole lines outside Markdown code fences and HTML comments.
+var commentStart = regexp.MustCompile("<!--")
+var migrationBlockStart = regexp.MustCompile(`(?i)<!--|<pre([\s/>]|$)`)
+var isPreStart = regexp.MustCompile(`(?i)^<pre[\s/>]`)
+var preToken = regexp.MustCompile(`(?i)<!--|</pre\s*>|<[a-z][a-z0-9:-]*(?:[\s/](?:[^"'>]|"[^"]*"|'[^']*')*)?>`)
+
+// skipBlock consumes a comment or pre block across line boundaries.
+// Consume whole tags so quoted attributes cannot close the block.
+func skipBlock(body string) string {
+	if strings.HasPrefix(body, "<!--") {
+		_, rest, _ := strings.Cut(body[4:], "-->")
+		return rest
+	}
+	depth := 0
+	for {
+		match := preToken.FindStringIndex(body)
+		if match == nil || (depth == 0 && match[0] != 0) {
+			return ""
+		}
+		token := body[match[0]:match[1]]
+		body = body[match[1]:]
+		switch {
+		case token == "<!--":
+			_, body, _ = strings.Cut(body, "-->")
+		case strings.HasPrefix(token, "</"):
+			depth--
+			if depth == 0 {
+				return body
+			}
+		case isPreStart.MatchString(token):
+			depth++
+		}
+	}
+}
+
+// BodyLines returns whole lines outside Markdown fences, HTML comments and pre blocks.
 func BodyLines(body string) iter.Seq[string] {
 	return bodyLines(body, false)
 }
@@ -70,14 +104,19 @@ func bodyLines(body string, includePrefix bool) iter.Seq[string] {
 	return func(yield func(string) bool) {
 		rest := body
 		var fence string
-		inComment := false
+		start := migrationBlockStart
+		if includePrefix {
+			start = commentStart
+		}
+
 		for rest != "" {
+			current := rest
 			line, next, newline := strings.Cut(rest, "\n")
 			rest = next
 			if newline {
 				line = strings.TrimSuffix(line, "\r")
 			}
-			if m := fenceLine.FindStringSubmatch(line); !inComment && m != nil {
+			if m := fenceLine.FindStringSubmatch(line); m != nil {
 				marker, tail := m[1], m[2]
 				if fence == "" {
 					if marker[0] != '`' || !strings.Contains(tail, "`") {
@@ -91,28 +130,20 @@ func bodyLines(body string, includePrefix bool) iter.Seq[string] {
 			if fence != "" {
 				continue
 			}
-			if inComment || strings.Contains(line, "<!--") {
-				if includePrefix && !inComment {
-					prefix, _, _ := strings.Cut(line, "<!--")
-					if !yield(prefix) {
-						return
-					}
+			visible := true
+			for {
+				match := start.FindStringIndex(line)
+				if match == nil {
+					break
 				}
-				for {
-					delimiter := "<!--"
-					if inComment {
-						delimiter = "-->"
-					}
-					_, tail, found := strings.Cut(line, delimiter)
-					if !found {
-						break
-					}
-					inComment = !inComment
-					line = tail
+				if visible && includePrefix && !yield(line[:match[0]]) {
+					return
 				}
-				continue
+				visible = false
+				current = skipBlock(current[match[0]:])
+				line, rest, _ = strings.Cut(current, "\n")
 			}
-			if !yield(line) {
+			if visible && !yield(line) {
 				return
 			}
 		}
