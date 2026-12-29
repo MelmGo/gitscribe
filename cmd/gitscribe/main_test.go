@@ -906,6 +906,9 @@ func TestUpgradeNotes(t *testing.T) {
 	}{
 		{"Before upgrading, delete config.yaml", true},
 		{"After upgrading, run setup", true},
+		{"Run `alembic upgrade head` before starting the application", true},
+		{"Run alembic upgrade head before starting the application", true},
+		{"Fixed Alembic configuration", false},
 		{"Run all pending migrations before deploying", true},
 		{"Apply any outstanding migrations", true},
 		{"Fixed handling of all pending migrations", false},
