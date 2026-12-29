@@ -113,8 +113,10 @@ func markdownInsertionPoint(src []byte, start int) int {
 	return fenceStart
 }
 
-func escapeCommentOpeners(text string) string {
-	return strings.ReplaceAll(text, "<!--", "&lt;!--")
+var htmlOpener = regexp.MustCompile(`<(!--|(?i:script)(?:[\t\n\f\r />]|$))`)
+
+func escapeHTMLOpeners(text string) string {
+	return htmlOpener.ReplaceAllString(text, "&lt;$1")
 }
 
 func Render(r Release, format, path string, old []byte) ([]byte, error) {
@@ -172,7 +174,7 @@ func Render(r Release, format, path string, old []byte) ([]byte, error) {
 				old = nil
 			}
 		}
-		fmt.Fprintf(&b, "## [%s]\n", escapeCommentOpeners(r.Version))
+		fmt.Fprintf(&b, "## [%s]\n", escapeHTMLOpeners(r.Version))
 		for _, section := range []string{"Added", "Changed", "Fixed", "Removed", "Breaking", "Other"} {
 			first := true
 			for _, n := range r.Notes {
@@ -183,9 +185,9 @@ func Render(r Release, format, path string, old []byte) ([]byte, error) {
 					fmt.Fprintf(&b, "\n### %s\n\n", section)
 					first = false
 				}
-				fmt.Fprintf(&b, "- %s (%s)\n", escapeCommentOpeners(n.Text), strings.Join(n.SHAs, ", "))
+				fmt.Fprintf(&b, "- %s (%s)\n", escapeHTMLOpeners(n.Text), strings.Join(n.SHAs, ", "))
 				if n.Migration != "" {
-					fmt.Fprintf(&b, "  - %s\n", escapeCommentOpeners(n.Migration))
+					fmt.Fprintf(&b, "  - %s\n", escapeHTMLOpeners(n.Migration))
 				}
 			}
 		}

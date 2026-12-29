@@ -221,7 +221,7 @@ func TestJSONHistoryPreservesExtraFields(t *testing.T) {
 	}
 }
 
-func TestCommentOpenersInReleaseNotes(t *testing.T) {
+func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 	const history = "## [v1]\r\n<!-- preserved -->\r\n- old"
 	const later = "\n### Other\n\n- visible (def)\n\n"
 	path := filepath.Join(t.TempDir(), "tpl")
@@ -233,6 +233,12 @@ func TestCommentOpenersInReleaseNotes(t *testing.T) {
 		release Release
 		want    string
 	}{
+		{"script at end of text", Offline("v2", []parser.Change{{Section: "Fixed", Text: "<script"}}),
+			"### Fixed\n\n- &lt;script ()\n"},
+		{"offline script", Offline("v2", []parser.Change{{Section: "Fixed", Text: "handle <script>"}}),
+			"### Fixed\n\n- handle &lt;script> ()\n"},
+		{"llm script", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: "handle <SCRIPT>", Migration: "replace <ScRiPt async> with <script-example>"}}},
+			"### Breaking\n\n- handle &lt;SCRIPT> ()\n  - replace &lt;ScRiPt async> with <script-example>\n"},
 		{"offline", Offline("v2", []parser.Change{{Section: "Fixed", Text: "<!-- скрытый текст"}}),
 			"### Fixed\n\n- &lt;!-- скрытый текст ()\n"},
 		{"llm", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", SHAs: []string{"abc"}, Text: "one <!-- two <!--", Migration: "<!-- migrate"}}},
