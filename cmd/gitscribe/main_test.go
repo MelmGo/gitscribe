@@ -403,7 +403,7 @@ func TestDiffFromSubdirectoryExcludesRepositoryLocks(t *testing.T) {
 
 func TestMigrationNotes(t *testing.T) {
 	dir, g := repository(t)
-	g("commit", "--allow-empty", "-m", "feat!: update API", "-m", "~~~sql\nMigration: drop old table\n~~~\n<!--\nMigration: delete config.yaml\n-->\n<pre>\nMigration: remove index\n</pre>\nMigration: dbmate up\nMigration: goose up\nMigration: use la API nueva")
+	g("commit", "--allow-empty", "-m", "feat!: update API", "-m", "~~~sql\nMigration: drop old table\n~~~\n<!--\nMigration: delete config.yaml\n-->\n<pre>\nMigration: remove index\n</pre>\nMigration: dbmate up\nMigration: goose up\nMigration: sqitch deploy\nMigration: use la API nueva")
 	args := []string{"generate", "--repo", dir, "--dry-run", "--lang", "es"}
 	var offline, stderr bytes.Buffer
 	if err := run(append(args, "--ai=false"), &offline, &stderr); err != nil {
@@ -424,6 +424,7 @@ func TestMigrationNotes(t *testing.T) {
 		{"code example", "Se actualizó la API", "Migration: drop old table", true},
 		{"HTML comment", "Se actualizó la API", "Migration: delete config.yaml", true},
 		{"HTML example", "Se actualizó la API", "Migration: remove index", true},
+		{"confirmed sqitch", "Updated API", "Migration: sqitch deploy", false},
 		{"confirmed goose", "Updated API", "Migration: goose up", false},
 		{"confirmed dbmate", "Updated API", "Migration: dbmate up", false},
 		{"confirmed", "Se actualizó la API", "Migration: use la API nueva", false},
@@ -919,6 +920,9 @@ func TestUpgradeNotes(t *testing.T) {
 		{"flask db upgrade", true},
 		{"Run `flask db upgrade` before deploying", true},
 		{"Fixed a crash in `flask db upgrade`", false},
+		{"Run sqitch deploy", true},
+		{"Execute sqitch deploy", true},
+		{"sqitch deploy", true},
 		{"liquibase update", true},
 		{"Run `liquibase update` before starting the application", true},
 		{"Fixed a crash in `liquibase update`", false},
