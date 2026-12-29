@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -489,5 +490,47 @@ func TestHiddenNpmLockExcludedBeforeDiffLimit(t *testing.T) {
 		if !strings.Contains(diff, "server.js") || !strings.Contains(diff, "+export const port = 3000;") {
 			t.Errorf("diff from %s lacks server change", repo)
 		}
+	}
+}
+
+func TestGradleLocksExcludedFromLLMRequest(t *testing.T) {
+	dir, g := repository(t)
+	locks := filepath.Join(dir, "gradle", "dependency-locks")
+	if err := os.MkdirAll(locks, 0700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "buildscript-gradle.lockfile"), strings.Repeat("buildscript-marker\n", 1000))
+	write(t, filepath.Join(locks, "runtimeClasspath.lockfile"), "runtime-marker\n")
+	write(t, filepath.Join(dir, "main.kt"), "fun main() = Unit\n")
+	g("add", "-f", ".")
+	g("commit", "-m", "feat: add entry point")
+
+	var called atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called.Store(true)
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		request := string(body)
+		for _, excluded := range []string{"buildscript-gradle.lockfile", "runtimeClasspath.lockfile", "buildscript-marker", "runtime-marker"} {
+			if strings.Contains(request, excluded) {
+				t.Errorf("LLM request contains %q", excluded)
+			}
+		}
+		if !strings.Contains(request, "main.kt") || !strings.Contains(request, "+fun main() = Unit") {
+			t.Error("LLM request missing source change")
+		}
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"{\"items\":[{\"ids\":[0],\"text\":\"Add entry point\"}]}"}}]}`)
+	}))
+	defer srv.Close()
+	t.Setenv("GITSCRIBE_LLM_API_KEY", "")
+	args := []string{"generate", "--repo", dir, "--from", "HEAD^", "--dry-run", "--ai", "--include-diff", "--llm-base-url", srv.URL}
+	if err := run(args, io.Discard, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if !called.Load() {
+		t.Fatal("expected an LLM request")
 	}
 }
