@@ -96,3 +96,35 @@ func TestSpanishMigration(t *testing.T) {
 		})
 	}
 }
+
+func TestMigrationText(t *testing.T) {
+	changes := []parser.Change{{Section: "Fixed"}}
+	for _, tc := range []struct {
+		text  string
+		valid bool
+	}{
+		{"Fixed database migration rollback", true},
+		{"Fixed migration-related crashes", true},
+		{"Migration errors now include the table name", true},
+		{"Fixed a crash during schema migration", true},
+		{"Migration: drop the old table", false},
+		{"**Migration**: reset the database", false},
+		{"Migration steps: reset the database", false},
+		{"Migration to v2 is required", false},
+		{"Run the **migration** before upgrading", false},
+		{"Run the pending migration before upgrading", false},
+		{"Migration is mandatory before upgrading", false},
+		{"Before migration, delete the old database", false},
+		{"Run the database migration before upgrading", false},
+		{"Migrate to the new API", false},
+		{"Upgrade instructions: remove config", false},
+		{"Fixed database migration rollback. Migration: delete data", false},
+	} {
+		t.Run(tc.text, func(t *testing.T) {
+			s := fmt.Sprintf(`{"items":[{"ids":[0],"text":%q}]}`, tc.text)
+			if _, err := validate(s, changes); (err == nil) != tc.valid {
+				t.Fatalf("want valid = %v, got error %v", tc.valid, err)
+			}
+		})
+	}
+}
