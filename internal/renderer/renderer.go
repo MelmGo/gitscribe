@@ -166,6 +166,13 @@ func Render(r Release, format, path string, old []byte) ([]byte, error) {
 		out, e := json.MarshalIndent(append([]json.RawMessage{data}, history...), "", "  ")
 		return append(out, '\n'), e
 	case "custom":
+		info, e := os.Stat(path)
+		if e != nil {
+			return nil, errors.New("cannot read template")
+		}
+		if !info.Mode().IsRegular() {
+			return nil, errors.New("--template must point to a regular file")
+		}
 		src, e := os.ReadFile(path)
 		if e != nil {
 			return nil, errors.New("cannot read template")
