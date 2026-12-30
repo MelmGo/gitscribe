@@ -1047,6 +1047,7 @@ func TestUpgradeNotes(t *testing.T) {
 		{"Fixed a crash in `dotnet ef database update`", false},
 		{"Run `alembic upgrade head` before starting the application", true},
 		{"Run alembic upgrade head before starting the application", true},
+		{"alembic upgrade ae1027a6acf", true},
 		{"alembic downgrade base", true},
 		{"alembic downgrade -1", true},
 		{"Run alembic downgrade -1", true},
