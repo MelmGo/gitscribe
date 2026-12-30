@@ -415,6 +415,8 @@ Migration: keep old data
 	}{
 		{"invented", "Migración: elimine la configuración anterior", "", true},
 		{"Rails chain", "rails db:drop && rails db:prepare", "", true},
+		{"command after HTML break", "Updated API<br>rails db:drop", "", true},
+		{"description after HTML break", "Updated API<br>Fixed a crash in rails db:drop", "", false},
 		{"dbmate chain", "dbmate down; dbmate up", "", true},
 		{"shell prompt", "$ npx prisma db push", "", true},
 		{"quoted command", "> alembic upgrade head", "", true},
