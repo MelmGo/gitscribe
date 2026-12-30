@@ -203,9 +203,23 @@ func TestInvalidJSONHistory(t *testing.T) {
 	}
 }
 
+func TestJSONHistoryArrayFields(t *testing.T) {
+	for _, field := range []string{"commits", "notes"} {
+		old := `[{"version":"v2"},{"version":"v1","` + field + `":null}]`
+		_, err := Render(Release{Version: "v3"}, "json", "", []byte(old))
+		if err == nil || !strings.Contains(err.Error(), field) || !strings.Contains(err.Error(), "index 1") {
+			t.Fatalf("expected error identifying %s at index 1, got %v", field, err)
+		}
+	}
+}
+
 func TestJSONHistoryPreservesExtraFields(t *testing.T) {
 	old := `[{"version":"Релиз 1","metadata":{"build":42}}]`
 	data, err := Render(Release{Version: "v2"}, "json", "", []byte(old))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err = Render(Release{Version: "v3"}, "json", "", data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +230,7 @@ func TestJSONHistoryPreservesExtraFields(t *testing.T) {
 	if err := json.Unmarshal(data, &history); err != nil {
 		t.Fatal(err)
 	}
-	if len(history) != 2 || history[0].Version != "v2" || history[1].Version != "Релиз 1" || history[1].Metadata["build"] != 42 {
+	if len(history) != 3 || history[0].Version != "v3" || history[1].Version != "v2" || history[2].Version != "Релиз 1" || history[2].Metadata["build"] != 42 {
 		t.Fatal(string(data))
 	}
 }

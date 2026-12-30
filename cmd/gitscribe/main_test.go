@@ -661,6 +661,8 @@ func TestInvalidJSONReleaseLeavesFileUntouched(t *testing.T) {
 	dir, _ := repository(t)
 	output := filepath.Join(dir, "releases.json")
 	for _, old := range []string{
+		`[{"version":"1.0","commits":"broken"}]`,
+		`[{"version":"1.0","notes":{}}]`,
 		"null", " \t null\r\n", "[\r\n  {\"version\":\"v1\"}, 42\r\n]\r\n",
 		`[{"version":"v` + "\xff" + `1"}]`,
 		`[{"version":"v1","description":"a` + "\xff" + `b"}]`,
