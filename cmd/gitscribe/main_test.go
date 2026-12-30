@@ -613,19 +613,24 @@ func TestSwiftLocksExcludedBeforeDiffLimit(t *testing.T) {
 func TestInvalidJSONReleaseLeavesFileUntouched(t *testing.T) {
 	dir, _ := repository(t)
 	output := filepath.Join(dir, "releases.json")
-	const old = "[\r\n  {\"version\":\"v1\"}, 42\r\n]\r\n"
-	write(t, output, old)
-	args := []string{"generate", "--repo", dir, "--format", "json", "--ai=false", "--output", output}
-	var out, warn bytes.Buffer
-	if err := run(args, &out, &warn); err == nil {
-		t.Fatal("accepted invalid release history")
-	}
-	after, err := os.ReadFile(output)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(after) != old {
-		t.Fatalf("history changed to %q", after)
+	for _, old := range []string{"null", " \t null\r\n", "[\r\n  {\"version\":\"v1\"}, 42\r\n]\r\n"} {
+		t.Run(old, func(t *testing.T) {
+			write(t, output, old)
+			args := []string{"generate", "--repo", dir, "--format", "json", "--ai=false", "--output", output}
+			var out, warn bytes.Buffer
+			if err := run(args, &out, &warn); err == nil {
+				t.Fatal("accepted invalid release history")
+			} else if strings.TrimSpace(old) == "null" && !strings.Contains(err.Error(), "expected JSON release array") {
+				t.Fatalf("unexpected error for null history: %v", err)
+			}
+			after, err := os.ReadFile(output)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(after) != old {
+				t.Fatalf("history changed to %q", after)
+			}
+		})
 	}
 }
 

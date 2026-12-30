@@ -332,3 +332,17 @@ func TestOfflineBreakingDescription(t *testing.T) {
 		}
 	}
 }
+
+func TestEmptyJSONHistoryArray(t *testing.T) {
+	data, err := Render(Release{Version: "v1"}, "json", "", []byte("[]"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var history []Release
+	if err := json.Unmarshal(data, &history); err != nil {
+		t.Fatal(err)
+	}
+	if len(history) != 1 || history[0].Version != "v1" {
+		t.Fatal(string(data))
+	}
+}
