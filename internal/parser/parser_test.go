@@ -139,6 +139,7 @@ func TestBodyLinesHTMLBlocks(t *testing.T) {
 	}{
 		{"hidden article", "<article hidden>\nMigration: Run cleanup\n</article>\n" + visible, []string{visible}},
 		{"hidden aside", "<aside hidden>\nMigration: Run cleanup\n</aside>\n" + visible, []string{visible}},
+		{"nested header", "<header hidden><header></header>\n" + hidden + "\n</header>\n" + visible, []string{visible}},
 		{"hidden nav", "<nav hidden>\n" + hidden + "\n</nav>", nil},
 		{"nested nav", "<nav hidden><nav></nav>\n" + hidden + "\n</nav>\n" + visible, []string{visible}},
 		{"unclosed nav", visible + "\n<nav hidden>\n" + hidden, []string{visible}},
