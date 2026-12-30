@@ -463,6 +463,24 @@ func TestMarkdownCodeSpanMigrationEvidence(t *testing.T) {
 	})
 }
 
+func TestHiddenArticleMigrationEvidence(t *testing.T) {
+	const migration = "Migration: Run cleanup"
+	for _, tc := range []struct {
+		name, body string
+		fallback   bool
+	}{
+		{"hidden", "<article hidden>\n" + migration + "\n</article>", true},
+		{"mixed case with attributes", "<ArTiClE class=x HiDdEn id=y>\n" + migration + "\n</ARTICLE>", true},
+		{"unclosed", "<article hidden>\n" + migration, true},
+		{"visible", "<article>\n" + migration + "\n</article>", false},
+		{"after closing tag", "<article hidden>\nExample\n</article>\n" + migration, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			migrationChecker(t, tc.body)(t, "Updated API", migration, tc.fallback)
+		})
+	}
+}
+
 func TestHiddenSectionMigrationEvidence(t *testing.T) {
 	const migration = "Migration: delete config.yaml"
 	migrationChecker(t, "<section hidden>\n"+migration+"\n</section>")(t, "Updated API", migration, true)
