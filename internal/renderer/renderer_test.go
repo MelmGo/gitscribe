@@ -222,7 +222,9 @@ func TestJSONHistoryPreservesExtraFields(t *testing.T) {
 }
 
 func TestHTMLOpenersInReleaseNotes(t *testing.T) {
-	const history = "## [v1]\r\n<!-- preserved <style> <template> -->\r\n- old"
+	const history = "## [v1]\r\n<!-- preserved <style> <template> <title> -->\r\n- old"
+	const titles = `<title> <TITLE> <title lang="ru"> <title-example>`
+	const escapedTitles = `&lt;title> &lt;TITLE> &lt;title lang="ru"> <title-example>`
 	const templates = `<template> <TEMPLATE> <Template id="example"> <template-example>`
 	const escaped = `&lt;template> &lt;TEMPLATE> &lt;Template id="example"> <template-example>`
 	const later = "\n### Other\n\n- visible (def)\n\n"
@@ -241,6 +243,10 @@ func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 			"### Fixed\n\n- handle &lt;style> &lt;STYLE> &lt;Style media=\"screen\"> ()\n"},
 		{"llm style", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: "handle <STYLE> <style> <Style media=\"screen\">", Migration: "replace <Style media=\"screen\"> with <style-example>"}}},
 			"### Breaking\n\n- handle &lt;STYLE> &lt;style> &lt;Style media=\"screen\"> ()\n  - replace &lt;Style media=\"screen\"> with <style-example>\n"},
+		{"offline title", Offline("v2", []parser.Change{{Section: "Fixed", Text: titles}}),
+			"### Fixed\n\n- " + escapedTitles + " ()\n"},
+		{"llm title", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: titles, Migration: "replace " + titles}}},
+			"### Breaking\n\n- " + escapedTitles + " ()\n  - replace " + escapedTitles + "\n"},
 		{"offline template", Offline("v2", []parser.Change{{Section: "Fixed", Text: templates}}),
 			"### Fixed\n\n- " + escaped + " ()\n"},
 		{"llm template", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: templates, Migration: "replace " + templates}}},
@@ -279,6 +285,9 @@ func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 func TestHTMLOpenersInVersion(t *testing.T) {
 	for _, tc := range []struct{ version, want string }{
 		{"1.2.0<!--", "1.2.0&lt;!--"},
+		{"1.2.0<title>", "1.2.0&lt;title>"},
+		{"1.2.0<TITLE>", "1.2.0&lt;TITLE>"},
+		{`1.2.0<title lang="ru">`, `1.2.0&lt;title lang="ru">`},
 		{"1.2.0<template>", "1.2.0&lt;template>"},
 		{"1.2.0<TEMPLATE>", "1.2.0&lt;TEMPLATE>"},
 		{`1.2.0<Template id="example">`, `1.2.0&lt;Template id="example">`},
