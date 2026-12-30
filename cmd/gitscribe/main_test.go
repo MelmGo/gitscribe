@@ -528,6 +528,8 @@ func TestHiddenContainerMigrationEvidence(t *testing.T) {
 		{"hidden ol", "<ol hidden>\n" + migration + "\n</ol>", true},
 		{"after closing span", "<span hidden>\nExample\n</span>\n" + migration, false},
 		{"after closing ol", "<ol hidden>\nExample\n</ol>\n" + migration, false},
+		{"hidden row", "<table><tr hidden><td>\n" + migration + "\n</td></tr></table>", true},
+		{"visible row after hidden row", "<table><tr hidden><td>Example</td></tr><tr><td>\n" + migration + "\n</td></tr></table>", false},
 		{"hidden table", "<table hidden>\n" + migration + "\n</table>", true},
 		{"after closing table", "<table hidden>\nExample\n</table>\n" + migration, false},
 		{"hidden figure", "<figure hidden>\n" + migration + "\n</figure>", true},
