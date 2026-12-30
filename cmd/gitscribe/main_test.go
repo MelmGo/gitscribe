@@ -463,6 +463,11 @@ func TestMarkdownCodeSpanMigrationEvidence(t *testing.T) {
 	})
 }
 
+func TestHiddenSectionMigrationEvidence(t *testing.T) {
+	const migration = "Migration: delete config.yaml"
+	migrationChecker(t, "<section hidden>\n"+migration+"\n</section>")(t, "Updated API", migration, true)
+}
+
 func TestHiddenDivMigrationEvidence(t *testing.T) {
 	const migration = "Migration: delete config.yaml"
 	t.Run("hidden", func(t *testing.T) {
