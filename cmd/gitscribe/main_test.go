@@ -451,11 +451,16 @@ Migration: keep old data
 }
 
 func TestHTMLTextElementMigrationEvidence(t *testing.T) {
-	const migration = "Migration: Run database migrations"
+	const migration = "Migration: run migrations"
 	for _, tc := range []struct {
 		name, body string
 		fallback   bool
 	}{
+		{"noembed hidden", "<noembed>\n" + migration + "\n</noembed>", true},
+		{"noembed mixed case", "<NoEmBeD>\n" + migration + "\n</nOeMbEd>", true},
+		{"noembed attributes", "<noembed class=\"fallback\">\n" + migration + "\n</noembed>", true},
+		{"noembed unclosed", "<noembed>\n" + migration, true},
+		{"noembed visible", "<noembed>\nExample\n</noembed>\n" + migration, false},
 		{"noframes hidden", "<noframes>\n" + migration + "\n</noframes>", true},
 		{"noframes visible", "<noframes>\nExample\n</noframes>\n" + migration, false},
 		{"xmp hidden", "<xmp>\n" + migration + "\n</xmp>", true},
