@@ -51,6 +51,7 @@ func TestBreakingVisibility(t *testing.T) {
 	for _, tc := range []struct{ name, body, section string }{
 		{"HTML comment", "<!--\nBREAKING CHANGE: example\n-->", "Changed"},
 		{"pre", "<pre>\nBREAKING CHANGE: example\n</pre>", "Changed"},
+		{"code", "<code>\nBREAKING CHANGE: example\n</code>", "Changed"},
 		{"script", "<script>\nBREAKING CHANGE: example\n</script>", "Changed"},
 		{"template", "<template>\nBREAKING CHANGE: example\n</template>", "Changed"},
 		{"pre with attributes", "<PRE class=\"example\">\nBREAKING-CHANGE: example\n</PRE>", "Changed"},
@@ -77,6 +78,13 @@ func TestBreakingFooterBeforeComment(t *testing.T) {
 	}
 }
 
+func TestBreakingFooterInlineCode(t *testing.T) {
+	const description = "remove <code>v1</code> support"
+	if got, ok := BreakingFooter("BREAKING CHANGE: " + description); !ok || got != description {
+		t.Fatalf("got %q, %v", got, ok)
+	}
+}
+
 func TestBodyLinesHTMLBlocks(t *testing.T) {
 	const hidden = "Migration: delete config.yaml"
 	const visible = "Migration: rename settings.yaml"
@@ -84,6 +92,12 @@ func TestBodyLinesHTMLBlocks(t *testing.T) {
 		name, body string
 		want       []string
 	}{
+		{"code", "<code>\n" + hidden + "\n</code>", nil},
+		{"code attributes", "<CODE class=\"example\">\n" + hidden + "\n</CoDe>\n" + visible, []string{visible}},
+		{"code unclosed", visible + "\n<code>\n" + hidden, []string{visible}},
+		{"inline code", "Migration: use <code>v2</code>", []string{"Migration: use <code>v2</code>"}},
+		{"inline then block", "<code>x</code> <code>\n" + hidden + "\n</code>\n" + visible, []string{visible}},
+		{"nested code", "<code><code>example</code>\n" + hidden + "\n</code>\n" + visible, []string{visible}},
 		{"noframes", "<noframes>\n" + hidden + "\n</noframes>\n" + visible, []string{visible}},
 		{"noframes mixed case", "<NoFrAmEs>\n" + hidden + "\n</nOfRaMeS>\n" + visible, []string{visible}},
 		{"noframes attributes", "<noframes class=\"fallback\">\n" + hidden + "\n</noframes>", nil},

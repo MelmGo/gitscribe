@@ -452,6 +452,23 @@ Migration: keep old data
 	})
 }
 
+func TestHTMLCodeMigrationEvidence(t *testing.T) {
+	const migration = "Migration: delete config.yaml"
+	for _, tc := range []struct {
+		name, body string
+		fallback   bool
+	}{
+		{"hidden", "<code>\n" + migration + "\n</code>", true},
+		{"attributes", "<CODE class=\"example\">\n" + migration + "\n</code>", true},
+		{"unclosed", "<code>\n" + migration, true},
+		{"visible", "<code>\nExample\n</code>\n" + migration, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			migrationChecker(t, tc.body)(t, "Updated API", migration, tc.fallback)
+		})
+	}
+}
+
 func TestHTMLTextElementMigrationEvidence(t *testing.T) {
 	const migration = "Migration: run migrations"
 	for _, tc := range []struct {
