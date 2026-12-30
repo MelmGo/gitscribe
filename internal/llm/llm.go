@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/MelmGo/gitscribe/internal/parser"
 )
@@ -276,7 +277,7 @@ func (c Client) request(ctx context.Context, payload []byte) (string, error) {
 				}
 			}
 		}
-		if e != nil || res.StatusCode != 200 || len(b) > 1<<20 {
+		if e != nil || res.StatusCode != 200 || len(b) > 1<<20 || !utf8.Valid(b) {
 			return "", invalid
 		}
 		var response struct {

@@ -934,6 +934,39 @@ func checkLLMRequest(t *testing.T, dir string, forbidden, required []string) {
 	}
 }
 
+func TestAIResponseUTF8(t *testing.T) {
+	dir, g := repository(t)
+	g("commit", "--allow-empty", "-m", "fix: update search")
+	args := []string{"generate", "--repo", dir, "--from", "HEAD^", "--dry-run"}
+	var offline bytes.Buffer
+	if err := run(append(args, "--ai=false"), &offline, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+
+	generate := func(note string) (string, string) {
+		t.Helper()
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// Write raw bytes so the JSON encoder cannot repair invalid UTF-8.
+			fmt.Fprintf(w, `{"choices":[{"message":{"content":"{\"items\":[{\"ids\":[0],\"text\":\"%s\"}]}"}}]}`, note)
+		}))
+		defer srv.Close()
+		var out, warn bytes.Buffer
+		if err := run(append(args, "--ai", "--llm-base-url", srv.URL), &out, &warn); err != nil {
+			t.Fatal(err)
+		}
+		return out.String(), warn.String()
+	}
+
+	out, warn := generate("Обновлён\xff поиск")
+	if !strings.Contains(warn, "warning") || out != offline.String() {
+		t.Fatalf("warning=%q, output=%q, want offline %q", warn, out, offline.String())
+	}
+	const note = "Обновлён поиск"
+	if out, warn := generate(note); warn != "" || !strings.Contains(out, note) {
+		t.Fatalf("warning=%q, output=%q, want %q", warn, out, note)
+	}
+}
+
 func TestBreakingDescriptionOnHTTPFailure(t *testing.T) {
 	dir, g := repository(t)
 	g("commit", "--allow-empty", "-m", "feat: update API", "-m", "BREAKING CHANGE: remove /v1 endpoint")
