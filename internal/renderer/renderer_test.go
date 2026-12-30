@@ -222,7 +222,9 @@ func TestJSONHistoryPreservesExtraFields(t *testing.T) {
 }
 
 func TestHTMLOpenersInReleaseNotes(t *testing.T) {
-	const history = "## [v1]\r\n<!-- preserved <style> <textarea> <template> <title> -->\r\n- old"
+	const frames = `<iframe> <IFRAME> <iframe src="about:blank"> <iframe-example>`
+	const escapedFrames = `&lt;iframe> &lt;IFRAME> &lt;iframe src="about:blank"> <iframe-example>`
+	const history = "## [v1]\r\n<!-- preserved <style> <textarea> <template> <title> <iframe> -->\r\n- old"
 	const titles = `<title> <TITLE> <title lang="ru"> <title-example>`
 	const escapedTitles = `&lt;title> &lt;TITLE> &lt;title lang="ru"> <title-example>`
 	const templates = `<template> <TEMPLATE> <Template id="example"> <template-example>`
@@ -251,6 +253,10 @@ func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 			"### Fixed\n\n- " + escapedTitles + " ()\n"},
 		{"llm title", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: titles, Migration: "replace " + titles}}},
 			"### Breaking\n\n- " + escapedTitles + " ()\n  - replace " + escapedTitles + "\n"},
+		{"offline iframe", Offline("v2", []parser.Change{{Section: "Fixed", Text: frames}}),
+			"### Fixed\n\n- " + escapedFrames + " ()\n"},
+		{"llm iframe", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: frames, Migration: "replace " + frames}}},
+			"### Breaking\n\n- " + escapedFrames + " ()\n  - replace " + escapedFrames + "\n"},
 		{"offline template", Offline("v2", []parser.Change{{Section: "Fixed", Text: templates}}),
 			"### Fixed\n\n- " + escaped + " ()\n"},
 		{"llm template", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: templates, Migration: "replace " + templates}}},
@@ -292,6 +298,10 @@ func TestHTMLOpenersInVersion(t *testing.T) {
 		{"1.2.0<textarea>", "1.2.0&lt;textarea>"},
 		{"1.2.0<TEXTAREA>", "1.2.0&lt;TEXTAREA>"},
 		{`1.2.0<textarea rows="3">`, `1.2.0&lt;textarea rows="3">`},
+		{"1.2.0<iframe>", "1.2.0&lt;iframe>"},
+		{"1.2.0<IFRAME>", "1.2.0&lt;IFRAME>"},
+		{`1.2.0<iframe src="about:blank">`, `1.2.0&lt;iframe src="about:blank">`},
+		{"1.2.0<iframe-example>", "1.2.0<iframe-example>"},
 		{"1.2.0<title>", "1.2.0&lt;title>"},
 		{"1.2.0<TITLE>", "1.2.0&lt;TITLE>"},
 		{`1.2.0<title lang="ru">`, `1.2.0&lt;title lang="ru">`},
