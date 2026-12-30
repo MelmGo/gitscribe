@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"text/template"
+	"unicode/utf8"
 
 	"github.com/MelmGo/gitscribe/internal/llm"
 	"github.com/MelmGo/gitscribe/internal/parser"
@@ -123,6 +124,9 @@ func Render(r Release, format, path string, old []byte) ([]byte, error) {
 	var b bytes.Buffer
 	switch format {
 	case "json":
+		if !utf8.Valid(old) {
+			return nil, errors.New("invalid UTF-8 in JSON history")
+		}
 		var history []json.RawMessage
 		if len(old) > 0 && (json.Unmarshal(old, &history) != nil || history == nil) {
 			return nil, errors.New("expected JSON release array")
