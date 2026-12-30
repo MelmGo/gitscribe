@@ -138,6 +138,11 @@ func TestBodyLinesHTMLBlocks(t *testing.T) {
 		name, body string
 		want       []string
 	}{
+		{"hidden table", "<table hidden>\n" + hidden + "\n</table>", nil},
+		{"mixed case table", "<TABLE class=\"example\" HIDDEN>\n" + hidden + "\n</TABLE>\n" + visible, []string{visible}},
+		{"nested table", "<table hidden><table></table>\n" + hidden + "\n</table>\n" + visible, []string{visible}},
+		{"unclosed table", visible + "\n<table hidden>\n" + hidden, []string{visible}},
+		{"visible table", "<table>\n" + visible + "\n</table>", []string{"<table>", visible, "</table>"}},
 		{"hidden ol", "<ol hidden>\n" + hidden + "\n</ol>", nil},
 		{"mixed case ol", "<Ol class=x HiDdEn>\n" + hidden + "\n</oL>\n" + visible, []string{visible}},
 		{"nested ol", "<ol hidden><ol></ol>\n" + hidden + "\n</ol>\n" + visible, []string{visible}},

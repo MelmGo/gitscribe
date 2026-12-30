@@ -72,6 +72,11 @@ func TestValidation(t *testing.T) {
 		body, section, migration string
 		valid                    bool
 	}{
+		{"<table hidden>\nMigration: set B", "Breaking", "Migration: set B", false},
+		{"<table hidden>\nMigration: set B\n</table>", "Breaking", "Migration: set B", false},
+		{"<TABLE class=\"example\" HIDDEN>\nMigration: set B\n</TABLE>", "Breaking", "Migration: set B", false},
+		{"<table>\nMigration: set B\n</table>", "Breaking", "Migration: set B", true},
+		{"<table hidden>\nMigration: set A\n</table>\nMigration: set B", "Breaking", "Migration: set B", true},
 		{"<figure hidden>\nMigration: set B\n</figure>", "Breaking", "Migration: set B", false},
 		{"<FiGuRe class=x HiDdEn id=y>\nMigration: set B\n</figure>", "Breaking", "Migration: set B", false},
 		{"<figure>\nMigration: set B\n</figure>", "Breaking", "Migration: set B", true},
