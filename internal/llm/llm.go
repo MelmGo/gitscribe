@@ -83,9 +83,29 @@ func sqlPattern(pattern string) string {
 
 const commandStart = `^\s*(?:>\s*)*(?:(?:[-*+]|[0-9]{1,9}[.)])\s+(?:>\s*)*)?(?:\$\s+)?`
 
-var updateSet = regexp.MustCompile(`(?i)(?:` + commandStart + `|\b(?:run|execute)(?:\s+|:\s*))` + sqlPattern(`update\s+`+qualifiedName+`\s+set\s+[^;=]+=`))
+var updateSet = regexp.MustCompile(`(?i)(?:` + commandStart + `|\b(?:run|execute)(?:\s+|:\s*))` + sqlPattern(`update\s+`+qualifiedName+`\s+set\s+(?:`+sqlBlockComment+`|[^;=])+=`))
 var sqlQuotedOrComment = regexp.MustCompile(`'[^']*'|"[^"]*"|--.*|/\*.*?\*/`)
-var sqlWhere = regexp.MustCompile(`(?i)\bwhere\b`)
+var sqlWhereOrParen = regexp.MustCompile(`(?i)\bwhere\b|[()]`)
+
+// A WHERE inside a subquery does not restrict the rows being updated.
+func hasOuterWhere(values string) bool {
+	depth := 0
+	for _, token := range sqlWhereOrParen.FindAllString(values, -1) {
+		switch token {
+		case "(":
+			depth++
+		case ")":
+			if depth > 0 {
+				depth--
+			}
+		default:
+			if depth == 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 func unfilteredUpdate(s string) bool {
 	match := updateSet.FindStringIndex(s)
@@ -102,7 +122,7 @@ func unfilteredUpdate(s string) bool {
 	})
 	for {
 		values, next, more := strings.Cut(rest, ";")
-		if !sqlWhere.MatchString(values) {
+		if !hasOuterWhere(values) {
 			return true
 		}
 		if !more {

@@ -1431,6 +1431,8 @@ func TestUpgradeNotes(t *testing.T) {
 		{"alter table if exists users drop constraint if exists users_email_key restrict;", true},
 		{"Execute `ALTER TABLE users DROP CONSTRAINT users_email_key;` before deploying", true},
 		{"Fixed a crash in DROP CONSTRAINT parsing", false},
+		{"UPDATE users SET active = (SELECT enabled FROM settings WHERE id = 1);", true},
+		{"UPDATE users SET active = (SELECT enabled FROM settings WHERE id = 1) WHERE users.id = 2;", false},
 		{"UPDATE users SET active = false;", true},
 		{"Run UPDATE accounts SET balance = 0", true},
 		{"Execute UPDATE public.users SET enabled = false", true},
