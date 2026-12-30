@@ -124,10 +124,27 @@ func markdownInsertionPoint(src []byte, start int) int {
 	return fenceStart
 }
 
-var htmlOpener = regexp.MustCompile(`<(!--|(?i:script|style|template|textarea|title|iframe|xmp|noembed|noframes|details)(?:[\t\n\f\r />]|$))`)
+// Match complete attributes before hidden so quoted values cannot hide a visible div.
+const hiddenDiv = `(?i:div[\s/]+(?:[^\s/=>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?\s+)*hidden[\s/=>])`
+
+var htmlOpener = regexp.MustCompile(`<(!--|` + hiddenDiv + `|(?i:script|style|template|textarea|title|iframe|xmp|noembed|noframes|details)(?:[\t\n\f\r />]|$))`)
 
 func escapeHTMLOpeners(text string) string {
-	return htmlOpener.ReplaceAllString(text, "&lt;$1")
+	var escaped strings.Builder
+	for {
+		match := htmlOpener.FindStringIndex(text)
+		if match == nil {
+			if escaped.Len() == 0 {
+				return text
+			}
+			escaped.WriteString(text)
+			return escaped.String()
+		}
+		escaped.WriteString(text[:match[0]])
+		escaped.WriteString("&lt;")
+		// Escaping a div exposes any openers inside its quoted attributes.
+		text = text[match[0]+1:]
+	}
 }
 
 func Render(r Release, format, path string, old []byte) ([]byte, error) {
