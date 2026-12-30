@@ -64,7 +64,7 @@ var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 const scriptName = `[Ss][Cc][Rr][Ii][Pp][Tt]`
 const styleName = `[Ss][Tt][Yy][Ll][Ee]`
 
-const containerName = `(?:(?i:div|article)|[Ss][Ee][Cc][Tt][Ii][Oo][Nn]|[Aa][Ss][Ii][Dd][Ee])`
+const containerName = `(?:(?i:div|article|main)|[Ss][Ee][Cc][Tt][Ii][Oo][Nn]|[Aa][Ss][Ii][Dd][Ee])`
 
 var htmlBlockStart = regexp.MustCompile(`<!--|<(?:` + containerName + `|(?i:pre|code|template|textarea|title|iframe|xmp|noembed|noframes)|` + scriptName + `|` + styleName + `)([\s/>]|$)`)
 var containerStart = regexp.MustCompile(`^<(` + containerName + `)(?:[\s/>]|$)`)
@@ -119,7 +119,7 @@ func skipBlock(body string) (rest string, closed bool) {
 			if len(stack) == 0 {
 				return body, true
 			}
-		case (len(stack) == 0 || stack[0] == "div" || stack[0] == "section" || stack[0] == "article" || stack[0] == "aside") && container != nil:
+		case (len(stack) == 0 || stack[0] == "div" || stack[0] == "section" || stack[0] == "article" || stack[0] == "aside" || stack[0] == "main") && container != nil:
 			stack = append(stack, strings.ToLower(container[1]))
 		case isPreStart.MatchString(token):
 			stack = append(stack, "pre")
