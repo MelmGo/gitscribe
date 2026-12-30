@@ -499,11 +499,13 @@ func TestHiddenFooterMigrationEvidence(t *testing.T) {
 }
 
 func TestHiddenContainerMigrationEvidence(t *testing.T) {
-	const migration = "Migration: Run cleanup"
+	const migration = "Migration: set B"
 	for _, tc := range []struct {
 		name, body string
 		fallback   bool
 	}{
+		{"hidden span", "<span hidden>\n" + migration + "\n</span>", true},
+		{"after closing span", "<span hidden>\nExample\n</span>\n" + migration, false},
 		{"hidden paragraph", "<p hidden>\n" + migration + "\n</p>", true},
 		{"hidden header", "<header hidden>\n" + migration + "\n</header>", true},
 		{"visible header", "<header>\n" + migration + "\n</header>", false},
