@@ -911,6 +911,31 @@ func TestCabalFreezeExcludedFromLLMRequest(t *testing.T) {
 		[]string{"src/Main.hs", "-main = print 1", "+main = print 2"})
 }
 
+func TestDUBSelectionsExcludedFromLLMRequest(t *testing.T) {
+	dir, g := repository(t)
+	for _, subdir := range []string{"app", "source"} {
+		if err := os.Mkdir(filepath.Join(dir, subdir), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	main := filepath.Join(dir, "source", "app.d")
+	write(t, main, "int value = 1;\n")
+	g("add", "source/app.d")
+	g("commit", "-m", "feat: add entry point")
+
+	write(t, filepath.Join(dir, "dub.selections.json"), strings.Repeat("root-dub-marker\n", 1000))
+	write(t, filepath.Join(dir, "app", "dub.selections.json"), strings.Repeat("nested-dub-marker\n", 1000))
+	write(t, main, "int value = 2;\n")
+	g("add", "-f", ".")
+	g("commit", "-m", "feat: update entry point")
+
+	for _, repo := range []string{dir, filepath.Join(dir, "app")} {
+		checkLLMRequest(t, repo,
+			[]string{"dub.selections.json", "root-dub-marker", "nested-dub-marker"},
+			[]string{"source/app.d", "-int value = 1;", "+int value = 2;"})
+	}
+}
+
 func TestPerlSnapshotExcludedFromLLMRequest(t *testing.T) {
 	dir, g := repository(t)
 	for _, subdir := range []string{"app", "src"} {

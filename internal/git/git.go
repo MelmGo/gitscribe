@@ -155,7 +155,7 @@ const DiffLimit = 8192
 
 func (l Local) patch(ctx context.Context, sha string) (string, error) {
 	args := []string{"--no-literal-pathspecs", "show", "--no-show-signature", "--root", "--no-relative", "--format=", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", sha, "--"}
-	for _, name := range []string{"*.lock", "*.lockb", "go.sum", "go.work.sum", "package-lock.json", ".package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "pnpm-lock.*.yaml", "conda-lock.yml", "packages.lock.json", "*.lock.json", "*.lock.yaml", "bun.lockb", "yarn.lock", "Cargo.lock", "Gemfile.lock", "gems.locked", "composer.lock", "poetry.lock", "Pipfile.lock", "pylock.toml", "pylock.*.toml", "Manifest.toml", "Manifest-v*.toml", "*.lockfile", ".terraform.lock.hcl", "Package.resolved", "cabal.project.freeze", "cpanfile.snapshot"} {
+	for _, name := range []string{"*.lock", "*.lockb", "go.sum", "go.work.sum", "package-lock.json", ".package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "pnpm-lock.*.yaml", "conda-lock.yml", "packages.lock.json", "*.lock.json", "*.lock.yaml", "bun.lockb", "yarn.lock", "Cargo.lock", "Gemfile.lock", "gems.locked", "composer.lock", "poetry.lock", "Pipfile.lock", "pylock.toml", "pylock.*.toml", "Manifest.toml", "Manifest-v*.toml", "*.lockfile", ".terraform.lock.hcl", "Package.resolved", "cabal.project.freeze", "cpanfile.snapshot", "dub.selections.json"} {
 		args = append(args, ":(top,exclude,glob,icase)**/"+name)
 	}
 	cmd := l.command(ctx, args...)
