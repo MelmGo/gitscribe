@@ -223,6 +223,8 @@ func TestMigrationText(t *testing.T) {
 		{"- `sqitch revert`", false},
 		{"Fixed a crash in sqitch revert", true},
 		{"python manage.py flush", false},
+		{"python manage.py flush --noinput", false},
+		{"python3 manage.py flush --noinput", false},
 		{"python3 manage.py flush --no-input", false},
 		{"Run python3 manage.py flush --no-input", false},
 		{"Execute `python manage.py flush` before deployment", false},

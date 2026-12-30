@@ -46,7 +46,7 @@ const prismaOptions = `(?:\s+--[a-z][a-z0-9-]*(?:(?:=|\s+)(?:"[^"]+"|'[^']+'|\S+
 
 const prismaPush = `prisma\s+db\s+push(?:` + prismaOptions + `\s+--(?:force-reset|accept-data-loss)` + prismaOptions + `)?`
 
-const djangoFlush = `python3?\s+manage\.py\s+flush(?:\s+--no-input)?`
+const djangoFlush = `python3?\s+manage\.py\s+flush(?:\s+--no-?input)?`
 
 // English migration nouns can describe fixes. Match labels and directives instead.
 var migrationText = regexp.MustCompile(`(?i)\b(migrate|migrating|upgrade\s+instructions)\b|` +
