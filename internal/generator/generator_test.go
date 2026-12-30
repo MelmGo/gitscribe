@@ -154,3 +154,19 @@ func TestRunOutput(t *testing.T) {
 		})
 	}
 }
+
+func TestRunRegularTemplate(t *testing.T) {
+	t.Setenv("GITSCRIBE_LLM_API_KEY", "")
+	path := filepath.Join(t.TempDir(), "release.tmpl")
+	if err := os.WriteFile(path, []byte("Release {{.Version}}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Config{Format: "custom", Template: path, Version: "v1", DryRun: true}
+	var stdout, stderr bytes.Buffer
+	if err := Run(context.Background(), cfg, history{}, &stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	if got := stdout.String(); got != "Release v1" {
+		t.Fatalf("unexpected release %q", got)
+	}
+}
