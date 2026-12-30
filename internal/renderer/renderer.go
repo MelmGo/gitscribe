@@ -76,10 +76,20 @@ func markdownInsertionPoint(src []byte, start int) int {
 		rest = next
 		if commentOffset < 0 && fence == nil && commentStart.Match(line) {
 			commentOffset = offset
+			_, line, _ = bytes.Cut(line, []byte("<!--"))
 		}
 		if commentOffset >= 0 {
-			if bytes.Contains(line, []byte("-->")) {
-				commentOffset = -1
+			for {
+				_, tail, closed := bytes.Cut(line, []byte("-->"))
+				if !closed {
+					break
+				}
+				var opened bool
+				_, line, opened = bytes.Cut(tail, []byte("<!--"))
+				if !opened {
+					commentOffset = -1
+					break
+				}
 			}
 			continue
 		}
