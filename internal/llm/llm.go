@@ -85,11 +85,22 @@ func hasMigrationText(text string) bool {
 	}
 	plain := inlineHTMLTag.ReplaceAllStringFunc(visible, func(tag string) string {
 		if htmlBreak.MatchString(tag) {
-			return " "
+			return "\n"
 		}
 		return ""
 	})
-	return plain != visible && matchesMigrationText(plain)
+	// Check instructions spanning breaks as well as standalone commands on each line.
+	if plain != visible && matchesMigrationText(plain) {
+		return true
+	}
+	if strings.Contains(plain, "\n") {
+		for _, line := range strings.Split(plain, "\n") {
+			if matchesMigrationText(line) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func matchesMigrationText(text string) bool {
