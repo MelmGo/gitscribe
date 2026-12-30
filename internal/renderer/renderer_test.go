@@ -224,7 +224,9 @@ func TestJSONHistoryPreservesExtraFields(t *testing.T) {
 func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 	const frames = `<iframe> <IFRAME> <iframe src="about:blank"> <iframe-example>`
 	const escapedFrames = `&lt;iframe> &lt;IFRAME> &lt;iframe src="about:blank"> <iframe-example>`
-	const history = "## [v1]\r\n<!-- preserved <style> <textarea> <template> <title> <iframe> -->\r\n- old"
+	const noembeds = `<noembed> <NOEMBED> <noembed id="example"> <noembed-example>`
+	const escapedNoembeds = `&lt;noembed> &lt;NOEMBED> &lt;noembed id="example"> <noembed-example>`
+	const history = "## [v1]\r\n<!-- preserved <style> <textarea> <template> <title> <iframe> <noembed> -->\r\n- old"
 	const titles = `<title> <TITLE> <title lang="ru"> <title-example>`
 	const escapedTitles = `&lt;title> &lt;TITLE> &lt;title lang="ru"> <title-example>`
 	const templates = `<template> <TEMPLATE> <Template id="example"> <template-example>`
@@ -257,6 +259,10 @@ func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 			"### Fixed\n\n- " + escapedFrames + " ()\n"},
 		{"llm iframe", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: frames, Migration: "replace " + frames}}},
 			"### Breaking\n\n- " + escapedFrames + " ()\n  - replace " + escapedFrames + "\n"},
+		{"offline noembed", Offline("v2", []parser.Change{{Section: "Fixed", Text: noembeds}}),
+			"### Fixed\n\n- " + escapedNoembeds + " ()\n"},
+		{"llm noembed", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: noembeds, Migration: "replace " + noembeds}}},
+			"### Breaking\n\n- " + escapedNoembeds + " ()\n  - replace " + escapedNoembeds + "\n"},
 		{"offline template", Offline("v2", []parser.Change{{Section: "Fixed", Text: templates}}),
 			"### Fixed\n\n- " + escaped + " ()\n"},
 		{"llm template", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: templates, Migration: "replace " + templates}}},
@@ -302,6 +308,10 @@ func TestHTMLOpenersInVersion(t *testing.T) {
 		{"1.2.0<IFRAME>", "1.2.0&lt;IFRAME>"},
 		{`1.2.0<iframe src="about:blank">`, `1.2.0&lt;iframe src="about:blank">`},
 		{"1.2.0<iframe-example>", "1.2.0<iframe-example>"},
+		{"1.2.0<noembed>", "1.2.0&lt;noembed>"},
+		{"1.2.0<NOEMBED>", "1.2.0&lt;NOEMBED>"},
+		{`1.2.0<noembed id="example">`, `1.2.0&lt;noembed id="example">`},
+		{"1.2.0<noembed-example>", "1.2.0<noembed-example>"},
 		{"1.2.0<title>", "1.2.0&lt;title>"},
 		{"1.2.0<TITLE>", "1.2.0&lt;TITLE>"},
 		{`1.2.0<title lang="ru">`, `1.2.0&lt;title lang="ru">`},
