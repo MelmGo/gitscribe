@@ -112,6 +112,7 @@ func TestBodyLinesCodeSpans(t *testing.T) {
 		name, body string
 		want       []string
 	}{
+		{"hidden div interrupts paragraph", "Text `\n<div hidden> `\n" + migration + "\n</div>", []string{"Text `"}},
 		{"comment interrupts paragraph", "Text `\n<!-- `\n" + migration + "\n-->", []string{"Text `"}},
 		{"invalid fence in span", "Text `\n```a``\n" + migration + "\n`", nil},
 		{"nonbreaking space in span", "Text `\n\u00a0\n" + migration + "\n`", nil},
@@ -136,6 +137,11 @@ func TestBodyLinesHTMLBlocks(t *testing.T) {
 		name, body string
 		want       []string
 	}{
+		{"hidden div", "<div hidden>\n" + hidden + "\n</div>\n" + visible, []string{visible}},
+		{"nested div", `<DIV title="a > b" HIDDEN="until-found" id=x><div></div>` + "\n" + hidden + "\n</DiV>\n" + visible, []string{visible}},
+		{"unclosed hidden div", visible + "\n<div\n hidden>\n" + hidden, []string{visible}},
+		{"visible path ending in hidden", "<div data-path=/docs/hidden>\n" + visible + "\n</div>", []string{"<div data-path=/docs/hidden>", visible, "</div>"}},
+		{"visible div", `<div data-hidden data-example="<div hidden>" class="foo hidden bar" title=hidden>` + "\n" + visible + "\n</div>", []string{`<div data-hidden data-example="<div hidden>" class="foo hidden bar" title=hidden>`, visible, "</div>"}},
 		{"code", "<code>\n" + hidden + "\n</code>", nil},
 		{"code attributes", "<CODE class=\"example\">\n" + hidden + "\n</CoDe>\n" + visible, []string{visible}},
 		{"code unclosed", visible + "\n<code>\n" + hidden, []string{visible}},
