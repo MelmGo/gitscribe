@@ -109,7 +109,7 @@ The client appends /v1/chat/completions, accepting a base with or without /v1. D
 
 GitScribe checks the model, system prompt and all commit fields for the configured API key before JSON escaping. A match skips all AI requests, prints a warning to stderr and uses the offline changelog.
 
-GitScribe checks for `DROP TABLE` and `TRUNCATE TABLE` commands regardless of case. Standalone commands such as `drop table if exists users;` and instructions such as `` Execute `TRUNCATE TABLE users;` `` trigger a warning on stderr and a complete offline changelog. Descriptions such as `Fixed a crash in TRUNCATE TABLE parsing` are allowed.
+GitScribe checks for `DROP TABLE`, `TRUNCATE TABLE`, and simple `DELETE FROM` commands without a `WHERE` clause. Matching is case-insensitive. Standalone commands such as `drop table if exists users;` or `DELETE FROM users;` and instructions such as `` Execute `TRUNCATE TABLE users;` `` trigger a warning on stderr and a complete offline changelog. Descriptions such as `Fixed a crash in TRUNCATE TABLE parsing` are allowed.
 
 GitScribe checks each line separated by `<br>`, `<br/>` or `<br />` in any letter case. For example, `Updated API<br>rails db:drop` triggers offline fallback, while `Updated API<br>Fixed a crash in rails db:drop` is preserved.
 
