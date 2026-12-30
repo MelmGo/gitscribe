@@ -84,12 +84,17 @@ func Run(ctx context.Context, c config.Config, source git.Source, out, warnings 
 		if err != nil && !os.IsNotExist(err) {
 			return errors.New("cannot inspect output")
 		}
-		if err == nil && info.Mode()&os.ModeSymlink != 0 {
-			return errors.New("refusing to replace a symbolic link at --output")
-		}
-		old, e = os.ReadFile(c.Output)
-		if e != nil && !os.IsNotExist(e) {
-			return errors.New("cannot read output")
+		if err == nil {
+			if info.Mode()&os.ModeSymlink != 0 {
+				return errors.New("refusing to replace a symbolic link at --output")
+			}
+			if !info.Mode().IsRegular() {
+				return errors.New("existing --output path must be a regular file")
+			}
+			old, e = os.ReadFile(c.Output)
+			if e != nil && !os.IsNotExist(e) {
+				return errors.New("cannot read output")
+			}
 		}
 	}
 	b, e := renderer.Render(release, c.Format, c.Template, old)
