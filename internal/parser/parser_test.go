@@ -112,6 +112,7 @@ func TestBodyLinesCodeSpans(t *testing.T) {
 		name, body string
 		want       []string
 	}{
+		{"inline span within code span", "`\n<span>\n" + migration + "\n</span>\n`", nil},
 		{"hidden div interrupts paragraph", "Text `\n<div hidden> `\n" + migration + "\n</div>", []string{"Text `"}},
 		{"comment interrupts paragraph", "Text `\n<!-- `\n" + migration + "\n-->", []string{"Text `"}},
 		{"invalid fence in span", "Text `\n```a``\n" + migration + "\n`", nil},
@@ -137,6 +138,8 @@ func TestBodyLinesHTMLBlocks(t *testing.T) {
 		name, body string
 		want       []string
 	}{
+		{"nested span", "<SpAn hidden><span></span>\n" + hidden + "\n</SPAN>\n" + visible, []string{visible}},
+		{"visible span", "<span>\n" + visible + "\n</span>", []string{"<span>", visible, "</span>"}},
 		{"hidden article", "<article hidden>\nMigration: Run cleanup\n</article>\n" + visible, []string{visible}},
 		{"hidden aside", "<aside hidden>\nMigration: Run cleanup\n</aside>\n" + visible, []string{visible}},
 		{"nested header", "<header hidden><header></header>\n" + hidden + "\n</header>\n" + visible, []string{visible}},
