@@ -68,9 +68,12 @@ const destructiveDDL = `(?:drop\s+(?:table|extension|index|role|user|schema|sequ
 	`|` + truncateTables + `(?:\s+(?:restart|continue)\s+identity)?)` +
 	`(?:\s+(?:cascade|restrict))?`
 
+// Stop at the first */ so a later comment cannot hide intervening prose.
+const leadingSQLComments = `(?:/\*(?:[^*]|\*+[^*/])*\*+/\s*)*`
+
 const commandStart = `^\s*(?:>\s*)*(?:(?:[-*+]|[0-9]{1,9}[.)])\s+(?:>\s*)*)?(?:\$\s+)?`
 
-var updateSet = regexp.MustCompile(`(?i)(?:` + commandStart + `|\b(?:run|execute)(?:\s+|:\s*))update\s+` + qualifiedName + `\s+set\s+[^;=]+=`)
+var updateSet = regexp.MustCompile(`(?i)(?:` + commandStart + `|\b(?:run|execute)(?:\s+|:\s*))` + leadingSQLComments + `update\s+` + qualifiedName + `\s+set\s+[^;=]+=`)
 var sqlQuotedOrComment = regexp.MustCompile(`'[^']*'|"[^"]*"|--.*|/\*.*?\*/`)
 var sqlWhere = regexp.MustCompile(`(?i)\bwhere\b`)
 
@@ -101,10 +104,10 @@ func unfilteredUpdate(s string) bool {
 var migrationText = regexp.MustCompile(`(?i)\b(migrate|migrating|upgrade\s+instructions)\b|` +
 	`(^|[^\pL\pM\pN])migrations?[*_]*(\s*([:：–—]|-\s)|\s+(steps?|instructions?|guide|to|from|((is|are)\s+)?(required|mandatory|necessary)|must|should)\b)|` +
 	`\b(run|apply|perform|execute|start|complete|require[sd]?)\s+((the|a|your|this|all|any|database|schema|new|data|pending|outstanding|manual)\s+)*[*_]*migrations?($|[^\pL\pM\pN])|` +
-	`\b(run|execute)(\s+|:\s*)(?:` + dropOwnedBy + `|` + alterTableDrop + `|` + truncateTables + `)|` +
-	`\b(run|execute)(\s+|:\s*)` + deleteFrom + `[.!]?\s*(?:$|&&|;|\b(?:before|after|to)\b)|` +
-	`\b(run|execute)(\s+|:\s*)(drop\s+(?:database|extension|function|procedure|table|trigger|index|role|user|schema|sequence|type|(?:materialized\s+)?view)|alembic\s+(upgrade|downgrade)|dotnet\s+ef\s+database\s+update|(?:bundle\s+exec\s+)?(?:bin/)?rails\s+db:(?:rollback|reset|drop|prepare|purge|setup)|flask\s+db\s+(upgrade|downgrade)|` + djangoFlush + `|` + laravelWipe + `|flyway\s+clean|liquibase\s+(update|rollback)|diesel\s+migration\s+(run|revert)|sqitch\s+(deploy|revert)|(dbmate|goose)\s+(up|down)|(npx\s+)?(drizzle-kit|prisma\s+db)\s+push)\b|` +
-	commandStart + `(` + dropDatabase + `|` + destructiveDDL + `|` + deleteFrom + `|alembic\s+(upgrade|downgrade)\s+\S+|dotnet\s+ef\s+database\s+update(?:\s+(?:"[^"]+"|'[^']+'|\S+))?|(?:bundle\s+exec\s+)?(?:bin/)?rails\s+db:(?:rollback(?:\s+STEP=\d+)?|reset|drop|prepare|purge|setup)|flask\s+db\s+(upgrade|downgrade)|` + djangoFlush + `|` + laravelWipe + `|flyway\s+clean|liquibase\s+(update|rollback\s+--tag(=|\s+)("[^"]+"|'[^']+'|\S+))|diesel\s+migration\s+(run|revert)|sqitch\s+(deploy|revert)|(dbmate|goose)\s+(up|down)|(npx\s+)?(drizzle-kit\s+push|` + prismaPush + `))[.!]?\s*(?:$|&&|;)|` +
+	`\b(run|execute)(\s+|:\s*)` + leadingSQLComments + `(?:` + dropOwnedBy + `|` + alterTableDrop + `|` + truncateTables + `)|` +
+	`\b(run|execute)(\s+|:\s*)` + leadingSQLComments + deleteFrom + `[.!]?\s*(?:$|&&|;|\b(?:before|after|to)\b)|` +
+	`\b(run|execute)(\s+|:\s*)(` + leadingSQLComments + `drop\s+(?:database|extension|function|procedure|table|trigger|index|role|user|schema|sequence|type|(?:materialized\s+)?view)|alembic\s+(upgrade|downgrade)|dotnet\s+ef\s+database\s+update|(?:bundle\s+exec\s+)?(?:bin/)?rails\s+db:(?:rollback|reset|drop|prepare|purge|setup)|flask\s+db\s+(upgrade|downgrade)|` + djangoFlush + `|` + laravelWipe + `|flyway\s+clean|liquibase\s+(update|rollback)|diesel\s+migration\s+(run|revert)|sqitch\s+(deploy|revert)|(dbmate|goose)\s+(up|down)|(npx\s+)?(drizzle-kit|prisma\s+db)\s+push)\b|` +
+	commandStart + `(` + leadingSQLComments + `(?:` + dropDatabase + `|` + destructiveDDL + `|` + deleteFrom + `)|alembic\s+(upgrade|downgrade)\s+\S+|dotnet\s+ef\s+database\s+update(?:\s+(?:"[^"]+"|'[^']+'|\S+))?|(?:bundle\s+exec\s+)?(?:bin/)?rails\s+db:(?:rollback(?:\s+STEP=\d+)?|reset|drop|prepare|purge|setup)|flask\s+db\s+(upgrade|downgrade)|` + djangoFlush + `|` + laravelWipe + `|flyway\s+clean|liquibase\s+(update|rollback\s+--tag(=|\s+)("[^"]+"|'[^']+'|\S+))|diesel\s+migration\s+(run|revert)|sqitch\s+(deploy|revert)|(dbmate|goose)\s+(up|down)|(npx\s+)?(drizzle-kit\s+push|` + prismaPush + `))[.!]?\s*(?:$|&&|;)|` +
 	`\b(before|after)\s+(upgrading|(the\s+)?(database\s+)?migrations?),\s+(delete|remove|run|drop|reset|update|replace|install|back up)\b|` +
 	`миграци|мигрир|` +
 	// Treat Markdown underscores as delimiters around Spanish markers.
