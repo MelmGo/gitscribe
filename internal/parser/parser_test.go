@@ -145,6 +145,7 @@ func TestBodyLinesHTMLBlocks(t *testing.T) {
 		{"nested header", "<header hidden><header></header>\n" + hidden + "\n</header>\n" + visible, []string{visible}},
 		{"hidden nav", "<nav hidden>\n" + hidden + "\n</nav>", nil},
 		{"nested nav", "<nav hidden><nav></nav>\n" + hidden + "\n</nav>\n" + visible, []string{visible}},
+		{"nested figure", "<figure hidden><figure></figure>\n" + hidden + "\n</figure>\n" + visible, []string{visible}},
 		{"unclosed nav", visible + "\n<nav hidden>\n" + hidden, []string{visible}},
 		{"mixed case nav with attributes", "<NaV class=x HiDdEn id=y>\n" + hidden + "\n</NAV>\n" + visible, []string{visible}},
 		{"nested main", "<main hidden><main></main>\n" + hidden + "\n</main>\n" + visible, []string{visible}},
