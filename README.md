@@ -94,7 +94,7 @@ Before escaping Markdown, GitScribe checks the version, note text and migration 
 
 ## Optional AI and credentials
 
-AI follows normal precedence. `--ai=false` overrides both environment and YAML, and `GITSCRIBE_AI=false` overrides YAML. If YAML supplies either the effective AI enablement or the effective endpoint, GitScribe permits only localhost or loopback IP addresses and omits Authorization. YAML alone cannot activate the default OpenAI endpoint. Redirects are refused.
+AI follows normal precedence. `--ai=false` overrides both environment and YAML, and `GITSCRIBE_AI=false` overrides YAML. If YAML supplies either the effective AI enablement or the effective endpoint, GitScribe permits only localhost or loopback IP addresses and connects directly without using environment proxies or sending Authorization. Trusted external requests still honor environment proxy settings. YAML alone cannot activate the default OpenAI endpoint. Redirects are refused.
 
 For remote requests or API key use, enable AI with `--ai` or `GITSCRIBE_AI=true` and use the default endpoint or set one with `--llm-base-url` or `GITSCRIBE_LLM_BASE_URL`. Supply the key through a secret manager as GITSCRIBE_LLM_API_KEY. Never put it in flags, YAML or URLs. Use HTTPS for remote services. Plain HTTP exposes data in transit.
 

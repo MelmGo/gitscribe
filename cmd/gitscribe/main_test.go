@@ -1556,3 +1556,63 @@ func TestJuliaManifestsExcludedFromLLMRequest(t *testing.T) {
 		[]string{"Manifest.toml", "Manifest-v1.11.toml", "root-julia-marker", "nested-julia-marker"},
 		[]string{"src/main.jl", "+println(:julia_source_marker)"})
 }
+
+func TestRepositoryAIProxy(t *testing.T) {
+	// net/http caches proxy settings on first use.
+	if os.Getenv("TEST_REPOSITORY_AI_PROXY") != "1" {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestRepositoryAIProxy$")
+		cmd.Env = append(os.Environ(), "TEST_REPOSITORY_AI_PROXY=1")
+		if b, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v\n%s", err, b)
+		}
+		return
+	}
+
+	dir, _ := repository(t)
+	var local, proxied atomic.Int32
+	const response = `{"choices":[{"message":{"content":"{\"items\":[{\"ids\":[0],\"text\":\"AI rewrite\"}]}"}}]}`
+	ollama := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		local.Add(1)
+		if r.Header.Values("Authorization") != nil {
+			t.Error("unexpected Authorization")
+		}
+		io.WriteString(w, response)
+	}))
+	defer ollama.Close()
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxied.Add(1)
+		io.WriteString(w, response)
+	}))
+	defer proxy.Close()
+	t.Setenv("HTTP_PROXY", proxy.URL)
+	t.Setenv("NO_PROXY", "")
+	t.Setenv("no_proxy", "")
+	t.Setenv("REQUEST_METHOD", "")
+	t.Setenv("GITSCRIBE_LLM_API_KEY", "inherited-secret")
+
+	path := filepath.Join(dir, ".gitscribe.yaml")
+	args := []string{"generate", "--repo", dir, "--dry-run"}
+	generate := func(extra ...string) {
+		t.Helper()
+		var out, warn bytes.Buffer
+		if err := run(append(args, extra...), &out, &warn); err != nil || !strings.Contains(out.String(), "AI rewrite") || warn.Len() != 0 {
+			t.Fatal(err, out.String(), warn.String())
+		}
+	}
+	for _, host := range []string{"LOCALHOST", "localhost", "127.0.0.1"} {
+		write(t, path, "ai: true\nllm_base_url: "+strings.Replace(ollama.URL, "127.0.0.1", host, 1))
+		generate()
+	}
+	const remote = "http://ai.example.invalid"
+	write(t, path, "ai: true\nllm_base_url: "+remote)
+	if err := run(args, io.Discard, io.Discard); err == nil {
+		t.Fatal("accepted remote AI from YAML")
+	}
+	if local.Load() != 3 || proxied.Load() != 0 {
+		t.Fatalf("local requests %d, proxy requests %d", local.Load(), proxied.Load())
+	}
+	generate("--ai", "--llm-base-url", remote)
+	if proxied.Load() != 1 {
+		t.Fatal("trusted remote request did not use proxy")
+	}
+}
