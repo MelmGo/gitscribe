@@ -261,12 +261,22 @@ func (c Client) Summarize(ctx context.Context, changes []parser.Change) ([]Note,
 	return notes, nil
 }
 
+// Repository-controlled requests must stay on loopback regardless of proxy settings.
+var directTransport = func() *http.Transport {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	return transport
+}()
+
 func (c Client) request(ctx context.Context, payload []byte) (string, error) {
 	base := strings.TrimRight(c.BaseURL, "/")
 	if !strings.HasSuffix(base, "/v1") {
 		base += "/v1"
 	}
 	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if c.OmitAuthorization {
+		client.Transport = directTransport
+	}
 	for attempt := 0; attempt < 3; attempt++ {
 		req, e := http.NewRequestWithContext(ctx, "POST", base+"/chat/completions", bytes.NewReader(payload))
 		if e != nil {
