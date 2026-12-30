@@ -85,6 +85,27 @@ func TestBreakingFooterInlineCode(t *testing.T) {
 	}
 }
 
+func TestBreakingFooterCodeSpans(t *testing.T) {
+	const example = "Example `\nBREAKING CHANGE: example\n`"
+	for _, tc := range []struct{ name, body, section, description string }{
+		{"example", example, "Changed", ""},
+		{"after example", example + "\nBREAKING CHANGE: remove `v1`", "Breaking", "remove `v1`"},
+		{"double backticks", "Example ``with `\nBREAKING-CHANGE: example\n``", "Changed", ""},
+		{"unclosed", "Example `\nBREAKING CHANGE: real", "Breaking", "real"},
+		{"before example", "BREAKING CHANGE: remove v1 `\nexample\n`", "Breaking", "remove v1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := Parse([]git.Commit{{Subject: "docs: usage", Body: tc.body}}, nil)
+			if len(got) != 1 || got[0].Section != tc.section {
+				t.Fatalf("want %s, got %+v", tc.section, got)
+			}
+			if desc, found := BreakingFooter(tc.body); desc != tc.description || found != (tc.section == "Breaking") {
+				t.Fatalf("got %q, found %v", desc, found)
+			}
+		})
+	}
+}
+
 func TestBodyLinesCodeSpans(t *testing.T) {
 	const migration = "Migration: set A"
 	for _, tc := range []struct {
