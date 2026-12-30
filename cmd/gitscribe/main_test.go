@@ -456,6 +456,8 @@ func TestHTMLTextElementMigrationEvidence(t *testing.T) {
 		name, body string
 		fallback   bool
 	}{
+		{"noframes hidden", "<noframes>\n" + migration + "\n</noframes>", true},
+		{"noframes visible", "<noframes>\nExample\n</noframes>\n" + migration, false},
 		{"xmp hidden", "<xmp>\n" + migration + "\n</xmp>", true},
 		{"xmp visible", "<xmp>\nExample\n</xmp>\n" + migration, false},
 		{"iframe hidden", "<iframe>\n" + migration + "\n</iframe>", true},

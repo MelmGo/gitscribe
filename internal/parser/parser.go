@@ -64,7 +64,7 @@ var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 const scriptName = `[Ss][Cc][Rr][Ii][Pp][Tt]`
 const styleName = `[Ss][Tt][Yy][Ll][Ee]`
 
-var htmlBlockStart = regexp.MustCompile(`<!--|<(?:(?i:pre|template|textarea|title|iframe|xmp)|` + scriptName + `|` + styleName + `)([\s/>]|$)`)
+var htmlBlockStart = regexp.MustCompile(`<!--|<(?:(?i:pre|template|textarea|title|iframe|xmp|noframes)|` + scriptName + `|` + styleName + `)([\s/>]|$)`)
 var isPreStart = regexp.MustCompile(`(?i)^<pre[\s/>]`)
 var isTemplateStart = regexp.MustCompile(`(?i)^<template[\s/>]`)
 var isScriptStart = regexp.MustCompile(`^<` + scriptName + `[\s/>]`)
@@ -82,7 +82,7 @@ var textElementEnds = map[string]*regexp.Regexp{
 }
 var blockToken = regexp.MustCompile(`(?i)<!--|</(?:pre|template)\s*>|<[a-z][a-z0-9:-]*(?:[\s/](?:[^"'>]|"[^"]*"|'[^']*')*)?>`)
 
-// skipBlock consumes a comment, pre, template, textarea, title, iframe, xmp, script or style block across line boundaries.
+// skipBlock consumes a comment, pre, template, textarea, title, iframe, xmp, noframes, script or style block across line boundaries.
 // Consume whole tags so quoted attributes cannot close the block.
 func skipBlock(body string) string {
 	if strings.HasPrefix(body, "<!--") {
@@ -137,12 +137,12 @@ func skipBlock(body string) string {
 	}
 }
 
-// BodyLines returns whole lines outside Markdown fences, HTML comments and pre, template, textarea, title, iframe, xmp, script or style blocks.
+// BodyLines returns whole lines outside Markdown fences, HTML comments and pre, template, textarea, title, iframe, xmp, noframes, script or style blocks.
 func BodyLines(body string) iter.Seq[string] {
 	return bodyLines(body, false)
 }
 
-// Footer descriptions can stop at an HTML comment, pre, template, textarea, title, iframe, xmp, script or style block. Migration evidence requires a whole line.
+// Footer descriptions can stop at an HTML comment, pre, template, textarea, title, iframe, xmp, noframes, script or style block. Migration evidence requires a whole line.
 func bodyLines(body string, includePrefix bool) iter.Seq[string] {
 	return func(yield func(string) bool) {
 		rest := body
@@ -190,7 +190,7 @@ func bodyLines(body string, includePrefix bool) iter.Seq[string] {
 }
 
 // BreakingFooter returns the first nonempty description and whether any
-// breaking marker occurs outside fenced code, comments and pre, template, textarea, title, iframe, xmp, script or style blocks, even an empty one.
+// breaking marker occurs outside fenced code, comments and pre, template, textarea, title, iframe, xmp, noframes, script or style blocks, even an empty one.
 func BreakingFooter(body string) (string, bool) {
 	found := false
 	for line := range bodyLines(body, true) {

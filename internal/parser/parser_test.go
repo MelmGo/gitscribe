@@ -84,6 +84,10 @@ func TestBodyLinesHTMLBlocks(t *testing.T) {
 		name, body string
 		want       []string
 	}{
+		{"noframes", "<noframes>\n" + hidden + "\n</noframes>\n" + visible, []string{visible}},
+		{"noframes mixed case", "<NoFrAmEs>\n" + hidden + "\n</nOfRaMeS>\n" + visible, []string{visible}},
+		{"noframes attributes", "<noframes class=\"fallback\">\n" + hidden + "\n</noframes>", nil},
+		{"noframes unclosed", visible + "\n<noframes>\n" + hidden, []string{visible}},
 		{"xmp", "<xmp>\n" + hidden + "\n</xmp>\n" + visible, []string{visible}},
 		{"xmp mixed case", "<XmP>\n" + hidden + "\n</xMp>\n" + visible, []string{visible}},
 		{"xmp unclosed", visible + "\n<xmp>\n" + hidden, []string{visible}},
