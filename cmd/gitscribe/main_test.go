@@ -481,6 +481,24 @@ func TestHiddenArticleMigrationEvidence(t *testing.T) {
 	}
 }
 
+func TestHiddenMainMigrationEvidence(t *testing.T) {
+	const migration = "Migration: Run cleanup"
+	for _, tc := range []struct {
+		name, body string
+		fallback   bool
+	}{
+		{"hidden", "<main hidden>\n" + migration + "\n</main>", true},
+		{"mixed case with attributes", "<MaIn class=x HiDdEn id=y>\n" + migration + "\n</MAIN>", true},
+		{"unclosed", "<main hidden>\n" + migration, true},
+		{"visible", "<main>\n" + migration + "\n</main>", false},
+		{"after closing tag", "<main hidden>\nExample\n</main>\n" + migration, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			migrationChecker(t, tc.body)(t, "Updated API", migration, tc.fallback)
+		})
+	}
+}
+
 func TestHiddenAsideMigrationEvidence(t *testing.T) {
 	const migration = "Migration: Run cleanup"
 	migrationChecker(t, "<aside hidden>\n"+migration+"\n</aside>")(t, "Updated API", migration, true)
