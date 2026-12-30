@@ -524,6 +524,7 @@ func TestHiddenContainerMigrationEvidence(t *testing.T) {
 		fallback   bool
 	}{
 		{"hidden span", "<span hidden>\n" + migration + "\n</span>", true},
+		{"hidden li", "<ul>\n<li hidden>\n" + migration + "\n</li>\n</ul>", true},
 		{"hidden ol", "<ol hidden>\n" + migration + "\n</ol>", true},
 		{"after closing span", "<span hidden>\nExample\n</span>\n" + migration, false},
 		{"after closing ol", "<ol hidden>\nExample\n</ol>\n" + migration, false},
