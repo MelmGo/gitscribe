@@ -51,6 +51,8 @@ Explicit CLI values win over environment values, then `.gitscribe.yaml`, then de
 
 For `--ignore`, `GITSCRIBE_IGNORE` and YAML strings, commas separate patterns except inside character classes such as `[,;]` and `[^,]`, inside closed literals such as `\Qrelease, stable\E`, inside counted repetitions such as `{1,3}` and `{2,}` or when escaped as `\,`. Spaces are preserved and empty entries are skipped. Each YAML list item is a separate regex. For example, `--ignore '^Merge ,^release-[0-9]{1,3}$'` is equivalent to `ignore: ['^Merge ', '^release-[0-9]{1,3}$']`.
 
+The optional `.gitscribe.yaml` must point to a regular file. GitScribe rejects named pipes and other special files before opening them, even with `--dry-run`.
+
 GitScribe looks once for the YAML file in the CLI or environment repo directory, otherwise the current directory. A YAML repo value can select the working tree when neither higher level selected one. Relative paths, including output and template, are relative to the calling directory. Review repository configuration and templates before use, particularly file paths, the selected history and patch settings.
 
 GitScribe creates a new file or updates an existing regular file. It rejects directories, named pipes (FIFOs) and other special files without opening them. GitScribe refuses to replace a symbolic link at `--output`, even if its target is missing. To update the target directly, pass its path to `--output`. With `--dry-run`, GitScribe ignores the output path.
