@@ -53,7 +53,7 @@ For `--ignore`, `GITSCRIBE_IGNORE` and YAML strings, commas separate patterns ex
 
 GitScribe looks once for the YAML file in the CLI or environment repo directory, otherwise the current directory. A YAML repo value can select the working tree when neither higher level selected one. Relative paths, including output and template, are relative to the calling directory. Review repository configuration and templates before use, particularly file paths, the selected history and patch settings.
 
-GitScribe refuses to replace a symbolic link at `--output`, even if its target is missing. To update the target directly, pass its path to `--output`. With `--dry-run`, GitScribe ignores the output path.
+GitScribe creates a new file or updates an existing regular file. It rejects directories, named pipes (FIFOs) and other special files without opening them. GitScribe refuses to replace a symbolic link at `--output`, even if its target is missing. To update the target directly, pass its path to `--output`. With `--dry-run`, GitScribe ignores the output path.
 
 ```yaml
 release_version: "1.1.0"
