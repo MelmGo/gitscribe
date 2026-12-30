@@ -481,12 +481,15 @@ func TestHiddenArticleMigrationEvidence(t *testing.T) {
 	}
 }
 
-func TestHiddenMainMigrationEvidence(t *testing.T) {
+func TestHiddenMainAndNavMigrationEvidence(t *testing.T) {
 	const migration = "Migration: Run cleanup"
 	for _, tc := range []struct {
 		name, body string
 		fallback   bool
 	}{
+		{"hidden nav", "<nav hidden>\n" + migration + "\n</nav>", true},
+		{"visible nav", "<nav>\n" + migration + "\n</nav>", false},
+		{"after closing nav", "<nav hidden>\n" + migration + "\n</nav>\n" + migration, false},
 		{"hidden", "<main hidden>\n" + migration + "\n</main>", true},
 		{"mixed case with attributes", "<MaIn class=x HiDdEn id=y>\n" + migration + "\n</MAIN>", true},
 		{"unclosed", "<main hidden>\n" + migration, true},
