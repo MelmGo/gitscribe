@@ -3,8 +3,10 @@ package llm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -520,5 +522,50 @@ func TestMigrationVisibility(t *testing.T) {
 		if _, err := validate(response, changes); (err == nil) != tc.valid {
 			t.Errorf("body %q: want valid=%t, got err=%v", tc.body, tc.valid, err)
 		}
+	}
+}
+
+func TestLocalhostResolvesOutsideLoopback(t *testing.T) {
+	tr := directTransport.Clone()
+	defer tr.CloseIdleConnections()
+	// Simulate a hosts entry pointing localhost at a non-loopback IP.
+	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if addr != "localhost:11434" {
+			return nil, fmt.Errorf("unexpected address %s", addr)
+		}
+		return directTransport.DialContext(ctx, network, "192.0.2.1:11434")
+	}
+	client := http.Client{Transport: tr, Timeout: 2 * time.Second}
+	_, err := client.Get("http://localhost:11434")
+	if !errors.Is(err, errNonLoopback) {
+		t.Fatalf("expected rejection before connect, got %v", err)
+	}
+}
+
+func TestKeylessLoopback(t *testing.T) {
+	for _, addr := range []string{"127.0.0.1:0", "[::1]:0"} {
+		t.Run(addr, func(t *testing.T) {
+			ln, err := net.Listen("tcp", addr)
+			if err != nil {
+				if addr == "[::1]:0" {
+					t.Skipf("IPv6 loopback unavailable: %v", err)
+				}
+				t.Fatal(err)
+			}
+			srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if _, ok := r.Header["Authorization"]; ok {
+					t.Error("unexpected Authorization header")
+				}
+				io.WriteString(w, `{"choices":[{"message":{"content":"ok"}}]}`)
+			}))
+			srv.Listener.Close()
+			srv.Listener = ln
+			srv.Start()
+			defer srv.Close()
+			c := Client{BaseURL: srv.URL, Key: "private", OmitAuthorization: true}
+			if got, err := c.request(context.Background(), nil); err != nil || got != "ok" {
+				t.Fatal(got, err)
+			}
+		})
 	}
 }

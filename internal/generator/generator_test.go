@@ -170,3 +170,17 @@ func TestRunRegularTemplate(t *testing.T) {
 		t.Fatalf("unexpected release %q", got)
 	}
 }
+
+func TestUnavailableLocalAI(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	srv.Close()
+	cfg := config.Config{AI: true, DryRun: true, Format: "markdown", BaseURL: srv.URL}
+	commits := history{{Short: "abc1234", Subject: "fix: handle empty input"}}
+	var out, warnings bytes.Buffer
+	if err := Run(context.Background(), cfg, commits, &out, &warnings); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(warnings.String(), "offline") || !strings.Contains(out.String(), "handle empty input") {
+		t.Fatalf("output %q, warnings %q", out.String(), warnings.String())
+	}
+}
