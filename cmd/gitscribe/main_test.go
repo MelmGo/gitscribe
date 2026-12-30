@@ -552,6 +552,8 @@ func TestHiddenContainerMigrationEvidence(t *testing.T) {
 		{"visible cell after hidden cell", "<table><tr><td hidden>Example</td><td>\n" + migration + "\n</td></tr></table>", false},
 		{"hidden header cell", "<table><tr><th hidden>\n" + migration + "\n</th></tr></table>", true},
 		{"visible header cell after hidden header cell", "<table><tr><th hidden>Example</th><th>\n" + migration + "\n</th></tr></table>", false},
+		{"hidden table head", "<thead hidden>\n" + migration + "\n</thead>", true},
+		{"after closing thead", "<thead hidden>\n" + migration + "\n</thead>\n" + migration, false},
 		{"hidden row group", "<table><tbody hidden><tr><td>\n" + migration + "\n</td></tr></tbody></table>", true},
 		{"hidden row", "<table><tr hidden><td>\n" + migration + "\n</td></tr></table>", true},
 		{"visible row after hidden row", "<table><tr hidden><td>Example</td></tr><tr><td>\n" + migration + "\n</td></tr></table>", false},

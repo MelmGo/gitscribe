@@ -138,11 +138,17 @@ func TestBodyLinesHTMLBlocks(t *testing.T) {
 		name, body string
 		want       []string
 	}{
+		{"visible table head", "<thead>\n" + visible + "\n</thead>", []string{"<thead>", visible, "</thead>"}},
 		{"hidden row group", "<table><tbody hidden><tr><td>\n" + hidden + "\n</td></tr></tbody></table>", nil},
+		{"hidden table head", "<table><thead hidden><tr><th>\n" + hidden + "\n</th></tr></thead></table>", nil},
 		{"unclosed hidden row group", "<tbody hidden>\n" + hidden, nil},
+		{"unclosed hidden table head", "<thead hidden>\n" + hidden, nil},
 		{"mixed case hidden row group", "<TBODY class=sample HiDdEn>\n" + hidden + "\n</tbody>\n" + visible, []string{visible}},
+		{"mixed case hidden table head", "<THEAD class=\"example\" HIDDEN>\n" + hidden + "\n</thead>\n" + visible, []string{visible}},
 		{"hidden row group with omitted row and cell ends", "<tbody hidden><tr><td>\n" + hidden + "\n</tbody>\n" + visible, []string{visible}},
+		{"hidden table head with omitted row and cell ends", "<thead hidden><tr><th>\n" + hidden + "\n</thead>\n" + visible, []string{visible}},
 		{"hidden table with omitted row group end", "<table hidden><tbody><tr><td>\n" + hidden + "\n</table>\n" + visible, []string{visible}},
+		{"hidden table with omitted table head end", "<table hidden><thead><tr><th>\n" + hidden + "\n</table>\n" + visible, []string{visible}},
 		{"hidden table with omitted cell and row ends", "<table hidden><tr><td>\n" + hidden + "\n</table>\n" + visible, []string{visible}},
 		{"hidden row with omitted cell end", "<table><tr hidden><td>\n" + hidden + "\n</tr></table>\n" + visible, []string{visible}},
 		{"hidden table with omitted header cell and row ends", "<table hidden><tr><th>\n" + hidden + "\n</table>\n" + visible, []string{visible}},

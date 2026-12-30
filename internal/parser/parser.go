@@ -64,7 +64,7 @@ var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 const scriptName = `[Ss][Cc][Rr][Ii][Pp][Tt]`
 const styleName = `[Ss][Tt][Yy][Ll][Ee]`
 
-const blockContainerName = `(?:(?i:div|article|main|nav|table|tbody|tr|td|th|figure|header|footer|p|ul|ol|li)|[Bb][Ll][Oo][Cc][Kk][Qq][Uu][Oo][Tt][Ee]|[Ss][Ee][Cc][Tt][Ii][Oo][Nn]|[Aa][Ss][Ii][Dd][Ee])`
+const blockContainerName = `(?:(?i:div|article|main|nav|table|thead|tbody|tr|td|th|figure|header|footer|p|ul|ol|li)|[Bb][Ll][Oo][Cc][Kk][Qq][Uu][Oo][Tt][Ee]|[Ss][Ee][Cc][Tt][Ii][Oo][Nn]|[Aa][Ss][Ii][Dd][Ee])`
 const containerName = `(?:` + blockContainerName + `|[Ss][Pp][Aa][Nn])`
 
 var htmlBlockStart = regexp.MustCompile(`<!--|<(?:` + containerName + `|(?i:pre|code|template|textarea|title|iframe|xmp|noembed|noframes)|` + scriptName + `|` + styleName + `)([\s/>]|$)`)
@@ -118,7 +118,7 @@ func skipBlock(body string) (rest string, closed bool) {
 			switch strings.ToLower(name) {
 			case "ul", "ol":
 				child = "li"
-			case "table", "tbody":
+			case "table", "thead", "tbody":
 				child = "tr"
 			case "tr":
 				child = "td"
@@ -127,7 +127,7 @@ func skipBlock(body string) (rest string, closed bool) {
 				i := len(stack) - 1
 				allowCells := child == "tr" || child == "td"
 				allowGroups := strings.EqualFold(name, "table")
-				for i > 0 && (stack[i] == child || (allowGroups && stack[i] == "tbody") || (allowCells && (stack[i] == "td" || stack[i] == "th"))) {
+				for i > 0 && (stack[i] == child || (allowGroups && (stack[i] == "thead" || stack[i] == "tbody")) || (allowCells && (stack[i] == "td" || stack[i] == "th"))) {
 					i--
 				}
 				if i >= 0 && strings.EqualFold(stack[i], name) {
@@ -141,7 +141,7 @@ func skipBlock(body string) (rest string, closed bool) {
 			if len(stack) == 0 {
 				return body, true
 			}
-		case (len(stack) == 0 || stack[0] == "div" || stack[0] == "section" || stack[0] == "article" || stack[0] == "aside" || stack[0] == "main" || stack[0] == "nav" || stack[0] == "table" || stack[0] == "tbody" || stack[0] == "tr" || stack[0] == "td" || stack[0] == "th" || stack[0] == "figure" || stack[0] == "blockquote" || stack[0] == "header" || stack[0] == "footer" || stack[0] == "p" || stack[0] == "ul" || stack[0] == "ol" || stack[0] == "li" || stack[0] == "span") && container != nil:
+		case (len(stack) == 0 || stack[0] == "div" || stack[0] == "section" || stack[0] == "article" || stack[0] == "aside" || stack[0] == "main" || stack[0] == "nav" || stack[0] == "table" || stack[0] == "thead" || stack[0] == "tbody" || stack[0] == "tr" || stack[0] == "td" || stack[0] == "th" || stack[0] == "figure" || stack[0] == "blockquote" || stack[0] == "header" || stack[0] == "footer" || stack[0] == "p" || stack[0] == "ul" || stack[0] == "ol" || stack[0] == "li" || stack[0] == "span") && container != nil:
 			// A paragraph can omit its end tag at the end of its parent.
 			// It must not prevent an enclosing hidden container from closing.
 			name := strings.ToLower(container[1])
