@@ -59,7 +59,15 @@ func Load(args []string, help io.Writer) (Config, error) {
 	if v, ok := env("repo"); ok && !cli["repo"] {
 		c.Repo = v
 	}
-	data, err := os.ReadFile(filepath.Join(c.Repo, ".gitscribe.yaml"))
+	path := filepath.Join(c.Repo, ".gitscribe.yaml")
+	var data []byte
+	info, err := os.Stat(path)
+	if err == nil {
+		if !info.Mode().IsRegular() {
+			return c, errors.New(".gitscribe.yaml must be a regular file")
+		}
+		data, err = os.ReadFile(path)
+	}
 	if err != nil && !os.IsNotExist(err) {
 		return c, errors.New("cannot read .gitscribe.yaml")
 	}
