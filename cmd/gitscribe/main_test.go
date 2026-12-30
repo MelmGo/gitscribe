@@ -448,6 +448,22 @@ Migration: keep old data
 	})
 }
 
+func TestTitleMigrationEvidence(t *testing.T) {
+	const migration = "Migration: Run database migrations"
+	for _, tc := range []struct {
+		name, body string
+		fallback   bool
+	}{
+		{"hidden", "<title>\n" + migration + "\n</title>", true},
+		{"unclosed", "<title>\n" + migration, true},
+		{"visible", "<title>\nExample\n</title>\n" + migration, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			migrationChecker(t, tc.body)(t, "Updated API", migration, tc.fallback)
+		})
+	}
+}
+
 func migrationChecker(t *testing.T, body string) func(*testing.T, string, string, bool) {
 	t.Helper()
 	dir, g := repository(t)
