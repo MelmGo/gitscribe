@@ -140,6 +140,8 @@ func TestBodyLinesHTMLBlocks(t *testing.T) {
 	}{
 		{"hidden table with omitted cell and row ends", "<table hidden><tr><td>\n" + hidden + "\n</table>\n" + visible, []string{visible}},
 		{"hidden row with omitted cell end", "<table><tr hidden><td>\n" + hidden + "\n</tr></table>\n" + visible, []string{visible}},
+		{"hidden table with omitted header cell and row ends", "<table hidden><tr><th>\n" + hidden + "\n</table>\n" + visible, []string{visible}},
+		{"hidden row with omitted header cell end", "<table><tr hidden><th>\n" + hidden + "\n</tr></table>\n" + visible, []string{visible}},
 		{"hidden table with omitted row end", "<table hidden><tr><td>\n" + hidden + "\n</td></table>\n" + visible, []string{visible}},
 		{"hidden table", "<table hidden>\n" + hidden + "\n</table>", nil},
 		{"mixed case table", "<TABLE class=\"example\" HIDDEN>\n" + hidden + "\n</TABLE>\n" + visible, []string{visible}},
