@@ -58,6 +58,15 @@ func TestMarkdownUnclosedComment(t *testing.T) {
 	}
 }
 
+func TestMarkdownAdjacentComments(t *testing.T) {
+	const preamble = "# Changelog\n\n<!-- первый --> <!-- второй\n## Example\n-->\n\n"
+	const history = "## [1.0.0]\n- old"
+	got, err := Render(Offline("1.1.0", nil), "markdown", "", []byte(preamble+history))
+	if want := preamble + "## [1.1.0]\n\n" + history; err != nil || string(got) != want {
+		t.Fatalf("got %q, want %q, err %v", got, want, err)
+	}
+}
+
 func TestMarkdownPreamble(t *testing.T) {
 	const setext = "[1.0.0]\r\n  ------- \r\n\r\n- Original note\r\n\r\n"
 	const earlier = "[0.9.0]\n-------\n\n- Earlier note"
@@ -93,6 +102,8 @@ func TestMarkdownPreamble(t *testing.T) {
 		{"fence inside comment", "  <!--\n~~~\n## Example\n-->", history},
 		{"comment opener inside fence", "~~~\n<!--\n~~~", history},
 		{"single line comment", "<!-- Example -->", history},
+		{"comments sharing a closing line", "<!-- first\n--> <!-- second --> <!-- third\n## Example\n-->", history},
+		{"unclosed adjacent comment", "Intro", "<!-- first\n--> <!-- second\n## Example"},
 		{"no previous release", "```\n## Example\n```", ""},
 		{"long fence", "  ~~~~\r\n~~~\r\n```\r\n## Example\r\n  ~~~~~  ", history},
 	} {
