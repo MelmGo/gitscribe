@@ -1076,6 +1076,8 @@ func TestUpgradeNotes(t *testing.T) {
 		{"- `sqitch revert`", true},
 		{"Fixed a crash in sqitch revert", false},
 		{"python manage.py flush", true},
+		{"python manage.py flush --noinput", true},
+		{"python3 manage.py flush --noinput", true},
 		{"Run python3 manage.py flush --no-input", true},
 		{"Fixed a crash in python manage.py flush", false},
 		{"flyway clean", true},
