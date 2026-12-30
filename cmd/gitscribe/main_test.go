@@ -450,12 +450,16 @@ Migration: keep old data
 	})
 }
 
-func TestTitleMigrationEvidence(t *testing.T) {
+func TestTitleAndTextareaMigrationEvidence(t *testing.T) {
 	const migration = "Migration: Run database migrations"
 	for _, tc := range []struct {
 		name, body string
 		fallback   bool
 	}{
+		{"textarea hidden", "<textarea>\n" + migration + "\n</textarea>", true},
+		{"textarea unclosed", "<textarea>\n" + migration, true},
+		{"textarea mixed case", "<TeXtArEa rows=\"3\">\n" + migration + "\n</tExTaReA>", true},
+		{"textarea visible", "<textarea>\nExample\n</TEXTAREA>\n" + migration, false},
 		{"hidden", "<title>\n" + migration + "\n</title>", true},
 		{"unclosed", "<title>\n" + migration, true},
 		{"visible", "<title>\nExample\n</title>\n" + migration, false},
