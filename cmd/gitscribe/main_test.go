@@ -963,12 +963,13 @@ printf '%s\n' '-----BEGIN PGP SIGNATURE-----' '' 'dGVzdA==' '-----END PGP SIGNAT
 func TestUpgradeNotes(t *testing.T) {
 	dir, g := repository(t)
 	g("commit", "--allow-empty", "-m", "fix: update parser")
-	args := []string{"generate", "--repo", dir, "--dry-run", "--from", "HEAD^"}
+	g("commit", "--allow-empty", "-m", "fix: handle empty input")
+	args := []string{"generate", "--repo", dir, "--dry-run", "--from", "HEAD^^"}
 	var offline, stderr bytes.Buffer
 	if err := run(append(args, "--ai=false"), &offline, &stderr); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(offline.String(), "update parser") {
+	if !strings.Contains(offline.String(), "update parser") || !strings.Contains(offline.String(), "handle empty input") {
 		t.Fatal(offline.String())
 	}
 	for _, tc := range []struct {
@@ -1100,6 +1101,12 @@ func TestUpgradeNotes(t *testing.T) {
 		{"drop table if exists users;", true},
 		{"Execute `DROP TABLE users;`", true},
 		{"Fixed a crash in DROP TABLE parsing", false},
+		{"ALTER TABLE users DROP COLUMN email;", true},
+		{"alter table users drop column if exists email;", true},
+		{"Execute `ALTER TABLE users DROP COLUMN email;`", true},
+		{"Run AlTeR TaBlE users DROP COLUMN email before deploying", true},
+		{"Execute ALTER TABLE IF EXISTS users DROP COLUMN IF EXISTS email CASCADE;", true},
+		{"Fixed a crash in ALTER TABLE parsing", false},
 		{"DELETE FROM users;", true},
 		{"delete from sessions;", true},
 		{"Execute `DELETE FROM users;`", true},
@@ -1157,7 +1164,7 @@ func TestUpgradeNotes(t *testing.T) {
 	} {
 		t.Run(tc.text, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				content := fmt.Sprintf(`{"items":[{"ids":[0],"text":%q,"migration":""}]}`, tc.text)
+				content := fmt.Sprintf(`{"items":[{"ids":[0,1],"text":%q,"migration":""}]}`, tc.text)
 				json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": content}}}})
 			}))
 			defer srv.Close()
