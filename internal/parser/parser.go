@@ -181,7 +181,7 @@ func BodyLines(body string) iter.Seq[string] {
 	return bodyLines(body, false)
 }
 
-// Footer descriptions can stop at an HTML comment, pre, code, template, textarea, title, iframe, xmp, noembed, noframes, script or style block. Migration evidence requires a whole line.
+// Footer descriptions can stop at a multiline code span, HTML comment, pre, code, template, textarea, title, iframe, xmp, noembed, noframes, script or style block. Migration evidence requires a whole line.
 func bodyLines(body string, includePrefix bool) iter.Seq[string] {
 	return func(yield func(string) bool) {
 		rest := body
@@ -212,30 +212,31 @@ func bodyLines(body string, includePrefix bool) iter.Seq[string] {
 			offset := 0
 			for {
 				match := htmlBlockStart.FindStringIndex(line[offset:])
-				if !includePrefix {
-					run := backticks.FindStringIndex(line[offset:])
-					if run != nil && (match == nil || run[0] < match[0]) {
-						start := offset + run[0]
-						offset += run[1]
-						// A backslash escapes only the first backtick in a run.
-						prefix := line[:start]
-						if (len(prefix)-len(strings.TrimRight(prefix, "\\")))%2 != 0 {
-							offset = start + 1
-							continue
-						}
-						end := codeSpanEnd(current[start:], offset-start)
-						if end == 0 {
-							continue
-						}
-						offset = start + end
-						if offset > len(line) {
-							visible = false
-							current = current[offset:]
-							line, rest, _ = strings.Cut(current, "\n")
-							offset = 0
-						}
+				run := backticks.FindStringIndex(line[offset:])
+				if run != nil && (match == nil || run[0] < match[0]) {
+					start := offset + run[0]
+					offset += run[1]
+					// A backslash escapes only the first backtick in a run.
+					prefix := line[:start]
+					if (len(prefix)-len(strings.TrimRight(prefix, "\\")))%2 != 0 {
+						offset = start + 1
 						continue
 					}
+					end := codeSpanEnd(current[start:], offset-start)
+					if end == 0 {
+						continue
+					}
+					offset = start + end
+					if offset > len(line) {
+						if visible && includePrefix && !yield(line[:start]) {
+							return
+						}
+						visible = false
+						current = current[offset:]
+						line, rest, _ = strings.Cut(current, "\n")
+						offset = 0
+					}
+					continue
 				}
 				if match == nil {
 					break
@@ -264,7 +265,7 @@ func bodyLines(body string, includePrefix bool) iter.Seq[string] {
 }
 
 // BreakingFooter returns the first nonempty description and whether any
-// breaking marker occurs outside fenced code, comments and pre, code, template, textarea, title, iframe, xmp, noembed, noframes, script or style blocks, even an empty one.
+// breaking marker occurs outside fenced code, multiline code spans, comments and pre, code, template, textarea, title, iframe, xmp, noembed, noframes, script or style blocks, even an empty one.
 func BreakingFooter(body string) (string, bool) {
 	found := false
 	for line := range bodyLines(body, true) {
