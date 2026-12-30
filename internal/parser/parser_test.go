@@ -77,13 +77,16 @@ func TestBreakingFooterBeforeComment(t *testing.T) {
 	}
 }
 
-func TestBodyLinesStyleAndIframe(t *testing.T) {
+func TestBodyLinesHTMLBlocks(t *testing.T) {
 	const hidden = "Migration: delete config.yaml"
 	const visible = "Migration: rename settings.yaml"
 	for _, tc := range []struct {
 		name, body string
 		want       []string
 	}{
+		{"xmp", "<xmp>\n" + hidden + "\n</xmp>\n" + visible, []string{visible}},
+		{"xmp mixed case", "<XmP>\n" + hidden + "\n</xMp>\n" + visible, []string{visible}},
+		{"xmp unclosed", visible + "\n<xmp>\n" + hidden, []string{visible}},
 		{"iframe", "<iframe>\n" + hidden + "\n</iframe>\n" + visible, []string{visible}},
 		{"iframe mixed case", "<iFrame>\n" + hidden + "\n</IFRAME>\n" + visible, []string{visible}},
 		{"iframe attributes", "<iframe src=\"about:blank\">\n" + hidden + "\n</iframe>", nil},
