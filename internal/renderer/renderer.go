@@ -125,7 +125,7 @@ func markdownInsertionPoint(src []byte, start int) int {
 }
 
 // Match complete attributes before hidden so quoted values cannot hide a visible container.
-const hiddenContainer = `(?i:(?:div|section)[\s/]+(?:[^\s/=>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?\s+)*hidden[\s/=>])`
+const hiddenContainer = `(?i:(?:div|section|article)[\s/]+(?:[^\s/=>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?\s+)*hidden[\s/=>])`
 
 var htmlOpener = regexp.MustCompile(`<(!--|` + hiddenContainer + `|(?i:script|style|template|textarea|title|iframe|xmp|noembed|noframes|details)(?:[\t\n\f\r />]|$))`)
 
