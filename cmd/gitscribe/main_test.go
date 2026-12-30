@@ -517,6 +517,26 @@ func TestHiddenUnorderedListMigrationEvidence(t *testing.T) {
 	}
 }
 
+func TestHiddenBlockquoteMigrationEvidence(t *testing.T) {
+	const migration = "Migration: delete config.yaml"
+	for _, tc := range []struct {
+		name, body string
+		fallback   bool
+	}{
+		{"hidden", "<blockquote hidden>\n" + migration + "\n</blockquote>", true},
+		{"non-ASCII closing tag", "<blockquote hidden>\n</blocKquote>\n" + migration + "\n</blockquote>", true},
+		{"attributes", "<blockquote class=\"example\" HIDDEN>\n" + migration + "\n</blockquote>", true},
+		{"unclosed", "<blockquote hidden>\n" + migration, true},
+		{"mixed case and nested", "<Blockquote class=x HiDdEn>\n<blockquote></blockquote>\n" + migration + "\n</BLOCKQUOTE>", true},
+		{"visible", "<blockquote>\n" + migration + "\n</blockquote>", false},
+		{"after closing tag", "<blockquote hidden>\nExample\n</blockquote>\n" + migration, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			migrationChecker(t, tc.body)(t, "Updated API", migration, tc.fallback)
+		})
+	}
+}
+
 func TestHiddenContainerMigrationEvidence(t *testing.T) {
 	const migration = "Migration: set B"
 	for _, tc := range []struct {
