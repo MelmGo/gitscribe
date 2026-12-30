@@ -504,6 +504,7 @@ func TestHiddenContainerMigrationEvidence(t *testing.T) {
 		name, body string
 		fallback   bool
 	}{
+		{"hidden paragraph", "<p hidden>\n" + migration + "\n</p>", true},
 		{"hidden header", "<header hidden>\n" + migration + "\n</header>", true},
 		{"visible header", "<header>\n" + migration + "\n</header>", false},
 		{"hidden nav", "<nav hidden>\n" + migration + "\n</nav>", true},

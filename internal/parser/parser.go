@@ -64,7 +64,7 @@ var fenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
 const scriptName = `[Ss][Cc][Rr][Ii][Pp][Tt]`
 const styleName = `[Ss][Tt][Yy][Ll][Ee]`
 
-const containerName = `(?:(?i:div|article|main|nav|header|footer)|[Ss][Ee][Cc][Tt][Ii][Oo][Nn]|[Aa][Ss][Ii][Dd][Ee])`
+const containerName = `(?:(?i:div|article|main|nav|header|footer|p)|[Ss][Ee][Cc][Tt][Ii][Oo][Nn]|[Aa][Ss][Ii][Dd][Ee])`
 
 var htmlBlockStart = regexp.MustCompile(`<!--|<(?:` + containerName + `|(?i:pre|code|template|textarea|title|iframe|xmp|noembed|noframes)|` + scriptName + `|` + styleName + `)([\s/>]|$)`)
 var containerStart = regexp.MustCompile(`^<(` + containerName + `)(?:[\s/>]|$)`)
@@ -119,8 +119,13 @@ func skipBlock(body string) (rest string, closed bool) {
 			if len(stack) == 0 {
 				return body, true
 			}
-		case (len(stack) == 0 || stack[0] == "div" || stack[0] == "section" || stack[0] == "article" || stack[0] == "aside" || stack[0] == "main" || stack[0] == "nav" || stack[0] == "header" || stack[0] == "footer") && container != nil:
-			stack = append(stack, strings.ToLower(container[1]))
+		case (len(stack) == 0 || stack[0] == "div" || stack[0] == "section" || stack[0] == "article" || stack[0] == "aside" || stack[0] == "main" || stack[0] == "nav" || stack[0] == "header" || stack[0] == "footer" || stack[0] == "p") && container != nil:
+			// A paragraph can omit its end tag at the end of its parent.
+			// It must not prevent an enclosing hidden container from closing.
+			name := strings.ToLower(container[1])
+			if name != "p" || len(stack) == 0 || stack[0] == "p" {
+				stack = append(stack, name)
+			}
 		case isPreStart.MatchString(token):
 			stack = append(stack, "pre")
 		case isCodeStart.MatchString(token):
