@@ -257,9 +257,11 @@ func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 	const escapedNoFramesTags = `&lt;noframes> &lt;NOFRAMES> &lt;noframes id="example"> <noframes-example>`
 	const divs = `<div hidden> <DIV class="example" HIDDEN> <div hidden="hidden"> <div title='a > b' hidden id=x> <div class="hidden"> <div class="a hidden b" data-hidden>`
 	const escapedDivs = `&lt;div hidden> &lt;DIV class="example" HIDDEN> &lt;div hidden="hidden"> &lt;div title='a > b' hidden id=x> <div class="hidden"> <div class="a hidden b" data-hidden>`
+	const sectionTags = `<section hidden> <SECTION HIDDEN> <section class="draft" hidden> <section class="hidden">`
+	const escapedSectionTags = `&lt;section hidden> &lt;SECTION HIDDEN> &lt;section class="draft" hidden> <section class="hidden">`
 	const detailsTags = `<details> <DETAILS> <details class="example"> <details-example>`
 	const escapedDetailsTags = `&lt;details> &lt;DETAILS> &lt;details class="example"> <details-example>`
-	const history = "## [v1]\r\n<!-- preserved <style> <textarea> <template> <title> <iframe> <xmp> <noembed> <noframes> <details> -->\r\n- old"
+	const history = "## [v1]\r\n<!-- preserved <section hidden> <style> <textarea> <template> <title> <iframe> <xmp> <noembed> <noframes> <details> -->\r\n- old"
 	const titles = `<title> <TITLE> <title lang="ru"> <title-example>`
 	const escapedTitles = `&lt;title> &lt;TITLE> &lt;title lang="ru"> <title-example>`
 	const templates = `<template> <TEMPLATE> <Template id="example"> <template-example>`
@@ -305,8 +307,11 @@ func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 		{"llm noframes", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: noFramesTags, Migration: "replace " + noFramesTags}}},
 			"### Breaking\n\n- " + escapedNoFramesTags + " ()\n  - replace " + escapedNoFramesTags + "\n"},
 		{"offline divs", Offline("v2", []parser.Change{{Section: "Fixed", Text: divs}}), "### Fixed\n\n- " + escapedDivs + " ()\n"},
+		{"offline sections", Offline("v2", []parser.Change{{Section: "Fixed", Text: sectionTags}}), "### Fixed\n\n- " + escapedSectionTags + " ()\n"},
 		{"llm divs", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: divs, Migration: "replace " + divs}}},
 			"### Breaking\n\n- " + escapedDivs + " ()\n  - replace " + escapedDivs + "\n"},
+		{"llm sections", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: sectionTags, Migration: "replace " + sectionTags}}},
+			"### Breaking\n\n- " + escapedSectionTags + " ()\n  - replace " + escapedSectionTags + "\n"},
 		{"offline details", Offline("v2", []parser.Change{{Section: "Fixed", Text: detailsTags}}),
 			"### Fixed\n\n- " + escapedDetailsTags + " ()\n"},
 		{"llm details", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: detailsTags, Migration: "replace " + detailsTags}}},
@@ -375,6 +380,10 @@ func TestHTMLOpenersInVersion(t *testing.T) {
 		{`1.2.0<div class="hidden">`, `1.2.0<div class="hidden">`},
 		{`1.2.0<div class="a hidden b" data-hidden>`, `1.2.0<div class="a hidden b" data-hidden>`},
 		{`1.2.0<div title="<style> <div hidden>" hidden>`, `1.2.0&lt;div title="&lt;style> &lt;div hidden>" hidden>`},
+		{`1.2.0<section hidden>`, `1.2.0&lt;section hidden>`},
+		{`1.2.0<SECTION HIDDEN>`, `1.2.0&lt;SECTION HIDDEN>`},
+		{`1.2.0<section class="draft" hidden>`, `1.2.0&lt;section class="draft" hidden>`},
+		{`1.2.0<section class="hidden">`, `1.2.0<section class="hidden">`},
 		{"1.2.0<details>", "1.2.0&lt;details>"},
 		{"1.2.0<DETAILS>", "1.2.0&lt;DETAILS>"},
 		{`1.2.0<details class="example">`, `1.2.0&lt;details class="example">`},
