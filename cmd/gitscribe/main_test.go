@@ -506,6 +506,8 @@ func TestHiddenContainerMigrationEvidence(t *testing.T) {
 	}{
 		{"hidden span", "<span hidden>\n" + migration + "\n</span>", true},
 		{"after closing span", "<span hidden>\nExample\n</span>\n" + migration, false},
+		{"hidden figure", "<figure hidden>\n" + migration + "\n</figure>", true},
+		{"after closing figure", "<figure hidden>\nExample\n</figure>\n" + migration, false},
 		{"hidden paragraph", "<p hidden>\n" + migration + "\n</p>", true},
 		{"hidden header", "<header hidden>\n" + migration + "\n</header>", true},
 		{"visible header", "<header>\n" + migration + "\n</header>", false},
