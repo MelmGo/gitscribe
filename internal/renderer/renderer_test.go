@@ -204,7 +204,7 @@ func TestInvalidJSONHistory(t *testing.T) {
 }
 
 func TestJSONHistoryPreservesExtraFields(t *testing.T) {
-	old := `[{"version":"v1","metadata":{"build":42}}]`
+	old := `[{"version":"Релиз 1","metadata":{"build":42}}]`
 	data, err := Render(Release{Version: "v2"}, "json", "", []byte(old))
 	if err != nil {
 		t.Fatal(err)
@@ -216,7 +216,7 @@ func TestJSONHistoryPreservesExtraFields(t *testing.T) {
 	if err := json.Unmarshal(data, &history); err != nil {
 		t.Fatal(err)
 	}
-	if len(history) != 2 || history[0].Version != "v2" || history[1].Version != "v1" || history[1].Metadata["build"] != 42 {
+	if len(history) != 2 || history[0].Version != "v2" || history[1].Version != "Релиз 1" || history[1].Metadata["build"] != 42 {
 		t.Fatal(string(data))
 	}
 }
