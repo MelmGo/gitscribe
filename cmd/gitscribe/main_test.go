@@ -764,6 +764,31 @@ func TestCabalFreezeExcludedFromLLMRequest(t *testing.T) {
 		[]string{"src/Main.hs", "-main = print 1", "+main = print 2"})
 }
 
+func TestPerlSnapshotExcludedFromLLMRequest(t *testing.T) {
+	dir, g := repository(t)
+	for _, subdir := range []string{"app", "src"} {
+		if err := os.Mkdir(filepath.Join(dir, subdir), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	main := filepath.Join(dir, "src", "main.pl")
+	write(t, main, "print 1;\n")
+	g("add", "src/main.pl")
+	g("commit", "-m", "feat: add entry point")
+
+	write(t, filepath.Join(dir, "cpanfile.snapshot"), strings.Repeat("root-perl-marker\n", 1000))
+	write(t, filepath.Join(dir, "app", "cpanfile.snapshot"), strings.Repeat("nested-perl-marker\n", 1000))
+	write(t, main, "print 2;\n")
+	g("add", "-f", ".")
+	g("commit", "-m", "feat: update entry point")
+
+	for _, repo := range []string{dir, filepath.Join(dir, "app")} {
+		checkLLMRequest(t, repo,
+			[]string{"cpanfile.snapshot", "root-perl-marker", "nested-perl-marker"},
+			[]string{"src/main.pl", "-print 1;", "+print 2;"})
+	}
+}
+
 func TestCondaLocksExcludedFromLLMRequest(t *testing.T) {
 	dir, g := repository(t)
 	if err := os.Mkdir(filepath.Join(dir, "app"), 0700); err != nil {
