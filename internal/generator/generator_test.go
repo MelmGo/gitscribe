@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -82,5 +84,73 @@ func TestEscapedDiffBudget(t *testing.T) {
 	}
 	if !strings.Contains(warnings.String(), "offline") || !strings.Contains(out.String(), "markup") || strings.Contains(out.String(), "AI ") {
 		t.Fatal("expected offline fallback for oversized metadata")
+	}
+}
+
+func TestRunOutput(t *testing.T) {
+	t.Setenv("GITSCRIBE_LLM_API_KEY", "")
+	const old = "## Previous\r\n\r\n- Original history\r\n"
+	for _, tc := range []struct {
+		name                   string
+		link, dangling, dryRun bool
+	}{
+		{name: "regular file"},
+		{name: "symbolic link", link: true},
+		{name: "dangling link", link: true, dangling: true},
+		{name: "dry run with link", link: true, dryRun: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			output := filepath.Join(dir, "CHANGELOG.md")
+			target := output
+			if tc.link {
+				target = filepath.Join(dir, "history.md")
+			}
+			if !tc.dangling {
+				if err := os.WriteFile(target, []byte(old), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.link {
+				if err := os.Symlink(target, output); err != nil {
+					t.Skipf("cannot create symbolic link: %v", err)
+				}
+			}
+			cfg := config.Config{Output: output, Format: "markdown", Version: "Latest", DryRun: tc.dryRun}
+			var out, warnings bytes.Buffer
+			err := Run(context.Background(), cfg, history{{Subject: "fix: parser"}}, &out, &warnings)
+			if tc.link && !tc.dryRun {
+				if err == nil || !strings.Contains(err.Error(), "symbolic link") {
+					t.Errorf("expected symbolic link error, got %v", err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			if tc.dryRun && (!strings.Contains(out.String(), "Latest") || strings.Contains(out.String(), "Previous")) {
+				t.Errorf("unexpected preview %q", out.String())
+			}
+			if tc.link {
+				if got, err := os.Readlink(output); err != nil || got != target {
+					t.Errorf("link changed: got %q, %v", got, err)
+				}
+			}
+			if tc.dangling {
+				if _, err := os.Lstat(target); !os.IsNotExist(err) {
+					t.Errorf("expected missing target, got %v", err)
+				}
+				return
+			}
+			got, err := os.ReadFile(target)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.link {
+				if string(got) != old {
+					t.Errorf("target changed: %q", got)
+				}
+			} else if !strings.Contains(string(got), "Latest") || !strings.HasSuffix(string(got), old) {
+				t.Errorf("unexpected history %q", got)
+			}
+		})
 	}
 }

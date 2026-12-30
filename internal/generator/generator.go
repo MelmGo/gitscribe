@@ -80,6 +80,13 @@ func Run(ctx context.Context, c config.Config, source git.Source, out, warnings 
 	}
 	var old []byte
 	if !c.DryRun {
+		info, err := os.Lstat(c.Output)
+		if err != nil && !os.IsNotExist(err) {
+			return errors.New("cannot inspect output")
+		}
+		if err == nil && info.Mode()&os.ModeSymlink != 0 {
+			return errors.New("refusing to replace a symbolic link at --output")
+		}
 		old, e = os.ReadFile(c.Output)
 		if e != nil && !os.IsNotExist(e) {
 			return errors.New("cannot read output")
