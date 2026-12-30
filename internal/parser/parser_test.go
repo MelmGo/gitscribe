@@ -138,9 +138,13 @@ func TestBodyLinesHTMLBlocks(t *testing.T) {
 		want       []string
 	}{
 		{"hidden article", "<article hidden>\nMigration: Run cleanup\n</article>\n" + visible, []string{visible}},
+		{"hidden aside", "<aside hidden>\nMigration: Run cleanup\n</aside>\n" + visible, []string{visible}},
 		{"nested article", "<ArTiClE class=x HiDdEn id=y><article></article>\nMigration: Run cleanup\n</ARTICLE>\n" + visible, []string{visible}},
+		{"nested aside", "<AsIdE class=x HIDDEN id=y><aside></aside>\nMigration: Run cleanup\n</ASIDE>\n" + visible, []string{visible}},
 		{"unclosed article", visible + "\n<article hidden>\nMigration: Run cleanup", []string{visible}},
+		{"unclosed aside", visible + "\n<aside hidden>\nMigration: Run cleanup", []string{visible}},
 		{"visible article", "<article>\n" + visible + "\n</article>", []string{"<article>", visible, "</article>"}},
+		{"visible aside", "<aside>\n" + visible + "\n</aside>", []string{"<aside>", visible, "</aside>"}},
 		{"hidden section", "<section hidden>\n" + hidden + "\n</section>\n" + visible, []string{visible}},
 		{"uppercase hidden section", "<SECTION HIDDEN=\"hidden\">\n" + hidden + "\n</SECTION>", nil},
 		{"nested section", "<section hidden><section></section>\n" + hidden + "\n</section>\n" + visible, []string{visible}},

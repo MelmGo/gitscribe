@@ -481,6 +481,11 @@ func TestHiddenArticleMigrationEvidence(t *testing.T) {
 	}
 }
 
+func TestHiddenAsideMigrationEvidence(t *testing.T) {
+	const migration = "Migration: Run cleanup"
+	migrationChecker(t, "<aside hidden>\n"+migration+"\n</aside>")(t, "Updated API", migration, true)
+}
+
 func TestHiddenSectionMigrationEvidence(t *testing.T) {
 	const migration = "Migration: delete config.yaml"
 	migrationChecker(t, "<section hidden>\n"+migration+"\n</section>")(t, "Updated API", migration, true)
