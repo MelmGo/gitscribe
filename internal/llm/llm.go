@@ -52,7 +52,7 @@ const laravelWipe = `php\s+artisan\s+db:wipe(?:\s+--force)?`
 
 const tableName = `(?:"[^"]+"|[^\s;,]+)`
 const dropDatabase = `drop\s+database\s+(?:if\s+exists\s+)?` + tableName
-const alterTableDrop = `alter\s+table\s+(?:if\s+exists\s+)?` + tableName + `\s+drop\s+(?:column|constraint)\s+(?:if\s+exists\s+)?` + tableName
+const alterTableDrop = `alter\s+table\s+(?:if\s+exists\s+)?` + tableName + `\s+drop\s+(?:(?:column|constraint)\s+)?(?:if\s+exists\s+)?` + tableName
 const deleteFrom = `delete\s+from\s+` + tableName + `(?:\s+returning\s+.+)?`
 const qualifiedName = tableName + `(?:\s*\.\s*` + tableName + `)*`
 const tableNames = qualifiedName + `(?:\s*,\s*` + qualifiedName + `)*`
