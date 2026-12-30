@@ -85,6 +85,29 @@ func TestBreakingFooterInlineCode(t *testing.T) {
 	}
 }
 
+func TestBodyLinesCodeSpans(t *testing.T) {
+	const migration = "Migration: set A"
+	for _, tc := range []struct {
+		name, body string
+		want       []string
+	}{
+		{"comment interrupts paragraph", "Text `\n<!-- `\n" + migration + "\n-->", []string{"Text `"}},
+		{"invalid fence in span", "Text `\n```a``\n" + migration + "\n`", nil},
+		{"nonbreaking space in span", "Text `\n\u00a0\n" + migration + "\n`", nil},
+		{"separate paragraphs", "Text `\n\n" + migration + "\n`", []string{"Text `", "", migration, "`"}},
+		{"matching runs", "Use ``a `\r\n" + migration + "\r\nb`` here\r\n" + migration, []string{migration}},
+		{"escaped opener", "\\`\n" + migration + "\n`", []string{"\\`", migration, "`"}},
+		{"unmatched", "``\n" + migration + "\n`", []string{"``", migration, "`"}},
+		{"inline", "Migration: use `v2`", []string{"Migration: use `v2`"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := slices.Collect(BodyLines(tc.body)); !slices.Equal(got, tc.want) {
+				t.Fatalf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestBodyLinesHTMLBlocks(t *testing.T) {
 	const hidden = "Migration: delete config.yaml"
 	const visible = "Migration: rename settings.yaml"

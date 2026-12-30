@@ -452,6 +452,17 @@ Migration: keep old data
 	})
 }
 
+func TestMarkdownCodeSpanMigrationEvidence(t *testing.T) {
+	const migration = "Migration: run alembic upgrade head"
+	const example = "Example: `\n" + migration + "\n`"
+	t.Run("example only", func(t *testing.T) {
+		migrationChecker(t, example)(t, "Updated API", migration, true)
+	})
+	t.Run("confirmed after example", func(t *testing.T) {
+		migrationChecker(t, example+"\n"+migration)(t, "Updated API", migration, false)
+	})
+}
+
 func TestHTMLCodeMigrationEvidence(t *testing.T) {
 	const migration = "Migration: delete config.yaml"
 	for _, tc := range []struct {

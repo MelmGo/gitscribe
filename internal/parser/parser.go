@@ -140,7 +140,43 @@ func skipBlock(body string) (rest string, closed bool) {
 	}
 }
 
-// BodyLines returns whole lines outside Markdown fences, HTML comments and pre, code, template, textarea, title, iframe, xmp, noembed, noframes, script or style blocks.
+var backticks = regexp.MustCompile("`+")
+var htmlParagraphBreak = regexp.MustCompile(`^ {0,3}(?:<!--|<(?:(?i:pre|textarea)|` + scriptName + `|` + styleName + `)(?:[ \t\r>]|$))`)
+
+func opensFence(marker, tail string) bool {
+	return marker[0] != '`' || !strings.Contains(tail, "`")
+}
+
+// A code span ends at a backtick run of exactly the opening length.
+// An unmatched opener is literal and must not hide subsequent instructions.
+func codeSpanEnd(body string, width int) int {
+	offset := width
+	for {
+		line, _, more := strings.Cut(body[offset:], "\n")
+		if offset != width {
+			if strings.Trim(line, " \t\r") == "" || htmlParagraphBreak.MatchString(line) {
+				return 0
+			}
+			if m := fenceLine.FindStringSubmatch(line); m != nil && opensFence(m[1], m[2]) {
+				return 0
+			}
+		}
+		for run := backticks.FindStringIndex(line); run != nil; run = backticks.FindStringIndex(line) {
+			if run[1]-run[0] == width {
+				return offset + run[1]
+			}
+			offset += run[1]
+			line = line[run[1]:]
+		}
+		if !more {
+			return 0
+		}
+		offset += len(line) + 1
+	}
+}
+
+// BodyLines returns whole lines outside Markdown fences, multiline code spans,
+// HTML comments and pre, code, template, textarea, title, iframe, xmp, noembed, noframes, script or style blocks.
 func BodyLines(body string) iter.Seq[string] {
 	return bodyLines(body, false)
 }
@@ -161,7 +197,7 @@ func bodyLines(body string, includePrefix bool) iter.Seq[string] {
 			if m := fenceLine.FindStringSubmatch(line); m != nil {
 				marker, tail := m[1], m[2]
 				if fence == "" {
-					if marker[0] != '`' || !strings.Contains(tail, "`") {
+					if opensFence(marker, tail) {
 						fence = marker
 					}
 				} else if strings.HasPrefix(marker, fence) && strings.Trim(tail, " \t\r") == "" {
@@ -176,6 +212,31 @@ func bodyLines(body string, includePrefix bool) iter.Seq[string] {
 			offset := 0
 			for {
 				match := htmlBlockStart.FindStringIndex(line[offset:])
+				if !includePrefix {
+					run := backticks.FindStringIndex(line[offset:])
+					if run != nil && (match == nil || run[0] < match[0]) {
+						start := offset + run[0]
+						offset += run[1]
+						// A backslash escapes only the first backtick in a run.
+						prefix := line[:start]
+						if (len(prefix)-len(strings.TrimRight(prefix, "\\")))%2 != 0 {
+							offset = start + 1
+							continue
+						}
+						end := codeSpanEnd(current[start:], offset-start)
+						if end == 0 {
+							continue
+						}
+						offset = start + end
+						if offset > len(line) {
+							visible = false
+							current = current[offset:]
+							line, rest, _ = strings.Cut(current, "\n")
+							offset = 0
+						}
+						continue
+					}
+				}
 				if match == nil {
 					break
 				}
