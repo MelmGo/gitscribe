@@ -7,10 +7,12 @@ import (
 	"errors"
 	"html"
 	"io"
+	"net"
 	"net/http"
 	"regexp"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -261,10 +263,24 @@ func (c Client) Summarize(ctx context.Context, changes []parser.Change) ([]Note,
 	return notes, nil
 }
 
+var errNonLoopback = errors.New("non-loopback AI address")
+
 // Repository-controlled requests must stay on loopback regardless of proxy settings.
 var directTransport = func() *http.Transport {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
+	// Control runs after resolution and before connect for each candidate IP.
+	dialer := &net.Dialer{
+		Timeout: 30 * time.Second,
+		Control: func(_, address string, _ syscall.RawConn) error {
+			host, _, err := net.SplitHostPort(address)
+			if err != nil || !net.ParseIP(host).IsLoopback() {
+				return errNonLoopback
+			}
+			return nil
+		},
+	}
+	transport.DialContext = dialer.DialContext
 	return transport
 }()
 
