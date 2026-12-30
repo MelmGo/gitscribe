@@ -230,7 +230,9 @@ func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 	const escapedNoembeds = `&lt;noembed> &lt;NOEMBED> &lt;noembed id="example"> <noembed-example>`
 	const noFramesTags = `<noframes> <NOFRAMES> <noframes id="example"> <noframes-example>`
 	const escapedNoFramesTags = `&lt;noframes> &lt;NOFRAMES> &lt;noframes id="example"> <noframes-example>`
-	const history = "## [v1]\r\n<!-- preserved <style> <textarea> <template> <title> <iframe> <xmp> <noembed> <noframes> -->\r\n- old"
+	const detailsTags = `<details> <DETAILS> <details class="example"> <details-example>`
+	const escapedDetailsTags = `&lt;details> &lt;DETAILS> &lt;details class="example"> <details-example>`
+	const history = "## [v1]\r\n<!-- preserved <style> <textarea> <template> <title> <iframe> <xmp> <noembed> <noframes> <details> -->\r\n- old"
 	const titles = `<title> <TITLE> <title lang="ru"> <title-example>`
 	const escapedTitles = `&lt;title> &lt;TITLE> &lt;title lang="ru"> <title-example>`
 	const templates = `<template> <TEMPLATE> <Template id="example"> <template-example>`
@@ -275,6 +277,10 @@ func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 			"### Fixed\n\n- " + escapedNoFramesTags + " ()\n"},
 		{"llm noframes", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: noFramesTags, Migration: "replace " + noFramesTags}}},
 			"### Breaking\n\n- " + escapedNoFramesTags + " ()\n  - replace " + escapedNoFramesTags + "\n"},
+		{"offline details", Offline("v2", []parser.Change{{Section: "Fixed", Text: detailsTags}}),
+			"### Fixed\n\n- " + escapedDetailsTags + " ()\n"},
+		{"llm details", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: detailsTags, Migration: "replace " + detailsTags}}},
+			"### Breaking\n\n- " + escapedDetailsTags + " ()\n  - replace " + escapedDetailsTags + "\n"},
 		{"offline template", Offline("v2", []parser.Change{{Section: "Fixed", Text: templates}}),
 			"### Fixed\n\n- " + escaped + " ()\n"},
 		{"llm template", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: templates, Migration: "replace " + templates}}},
@@ -332,6 +338,10 @@ func TestHTMLOpenersInVersion(t *testing.T) {
 		{"1.2.0<NOFRAMES>", "1.2.0&lt;NOFRAMES>"},
 		{`1.2.0<noframes id="example">`, `1.2.0&lt;noframes id="example">`},
 		{"1.2.0<noframes-example>", "1.2.0<noframes-example>"},
+		{"1.2.0<details>", "1.2.0&lt;details>"},
+		{"1.2.0<DETAILS>", "1.2.0&lt;DETAILS>"},
+		{`1.2.0<details class="example">`, `1.2.0&lt;details class="example">`},
+		{"1.2.0<details-example>", "1.2.0<details-example>"},
 		{"1.2.0<title>", "1.2.0&lt;title>"},
 		{"1.2.0<TITLE>", "1.2.0&lt;TITLE>"},
 		{`1.2.0<title lang="ru">`, `1.2.0&lt;title lang="ru">`},

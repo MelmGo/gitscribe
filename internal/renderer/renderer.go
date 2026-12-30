@@ -113,7 +113,7 @@ func markdownInsertionPoint(src []byte, start int) int {
 	return fenceStart
 }
 
-var htmlOpener = regexp.MustCompile(`<(!--|(?i:script|style|template|textarea|title|iframe|xmp|noembed|noframes)(?:[\t\n\f\r />]|$))`)
+var htmlOpener = regexp.MustCompile(`<(!--|(?i:script|style|template|textarea|title|iframe|xmp|noembed|noframes|details)(?:[\t\n\f\r />]|$))`)
 
 func escapeHTMLOpeners(text string) string {
 	return htmlOpener.ReplaceAllString(text, "&lt;$1")
