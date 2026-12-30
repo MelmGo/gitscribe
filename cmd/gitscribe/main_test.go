@@ -498,6 +498,25 @@ func TestHiddenFooterMigrationEvidence(t *testing.T) {
 	}
 }
 
+func TestHiddenUnorderedListMigrationEvidence(t *testing.T) {
+	const migration = "Migration: Run setup"
+	for _, tc := range []struct {
+		name, body string
+		fallback   bool
+	}{
+		{"hidden", "<ul hidden>\n" + migration + "\n</ul>", true},
+		{"attributes", "<ul class=\"example\" HIDDEN>\n" + migration + "\n</ul>", true},
+		{"unclosed", "<ul hidden>\n" + migration, true},
+		{"mixed case and nested", "<Ul class=x HiDdEn>\n<ul></ul>\n" + migration + "\n</UL>", true},
+		{"visible", "<ul>\n" + migration + "\n</ul>", false},
+		{"after closing tag", "<ul hidden>\nExample\n</ul>\n" + migration, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			migrationChecker(t, tc.body)(t, "Updated API", migration, tc.fallback)
+		})
+	}
+}
+
 func TestHiddenContainerMigrationEvidence(t *testing.T) {
 	const migration = "Migration: set B"
 	for _, tc := range []struct {
