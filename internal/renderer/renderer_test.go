@@ -224,11 +224,13 @@ func TestJSONHistoryPreservesExtraFields(t *testing.T) {
 func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 	const frames = `<iframe> <IFRAME> <iframe src="about:blank"> <iframe-example>`
 	const escapedFrames = `&lt;iframe> &lt;IFRAME> &lt;iframe src="about:blank"> <iframe-example>`
+	const xmpTags = `<xmp> <XMP> <xmp id="example"> <xmp-example>`
+	const escapedXMPTags = `&lt;xmp> &lt;XMP> &lt;xmp id="example"> <xmp-example>`
 	const noembeds = `<noembed> <NOEMBED> <noembed id="example"> <noembed-example>`
 	const escapedNoembeds = `&lt;noembed> &lt;NOEMBED> &lt;noembed id="example"> <noembed-example>`
 	const noFramesTags = `<noframes> <NOFRAMES> <noframes id="example"> <noframes-example>`
 	const escapedNoFramesTags = `&lt;noframes> &lt;NOFRAMES> &lt;noframes id="example"> <noframes-example>`
-	const history = "## [v1]\r\n<!-- preserved <style> <textarea> <template> <title> <iframe> <noembed> <noframes> -->\r\n- old"
+	const history = "## [v1]\r\n<!-- preserved <style> <textarea> <template> <title> <iframe> <xmp> <noembed> <noframes> -->\r\n- old"
 	const titles = `<title> <TITLE> <title lang="ru"> <title-example>`
 	const escapedTitles = `&lt;title> &lt;TITLE> &lt;title lang="ru"> <title-example>`
 	const templates = `<template> <TEMPLATE> <Template id="example"> <template-example>`
@@ -261,6 +263,10 @@ func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 			"### Fixed\n\n- " + escapedFrames + " ()\n"},
 		{"llm iframe", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: frames, Migration: "replace " + frames}}},
 			"### Breaking\n\n- " + escapedFrames + " ()\n  - replace " + escapedFrames + "\n"},
+		{"offline xmp", Offline("v2", []parser.Change{{Section: "Fixed", Text: xmpTags}}),
+			"### Fixed\n\n- " + escapedXMPTags + " ()\n"},
+		{"llm xmp", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: xmpTags, Migration: "replace " + xmpTags}}},
+			"### Breaking\n\n- " + escapedXMPTags + " ()\n  - replace " + escapedXMPTags + "\n"},
 		{"offline noembed", Offline("v2", []parser.Change{{Section: "Fixed", Text: noembeds}}),
 			"### Fixed\n\n- " + escapedNoembeds + " ()\n"},
 		{"llm noembed", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: noembeds, Migration: "replace " + noembeds}}},
@@ -314,6 +320,10 @@ func TestHTMLOpenersInVersion(t *testing.T) {
 		{"1.2.0<IFRAME>", "1.2.0&lt;IFRAME>"},
 		{`1.2.0<iframe src="about:blank">`, `1.2.0&lt;iframe src="about:blank">`},
 		{"1.2.0<iframe-example>", "1.2.0<iframe-example>"},
+		{"1.2.0<xmp>", "1.2.0&lt;xmp>"},
+		{"1.2.0<XMP>", "1.2.0&lt;XMP>"},
+		{`1.2.0<xmp id="example">`, `1.2.0&lt;xmp id="example">`},
+		{"1.2.0<xmp-example>", "1.2.0<xmp-example>"},
 		{"1.2.0<noembed>", "1.2.0&lt;noembed>"},
 		{"1.2.0<NOEMBED>", "1.2.0&lt;NOEMBED>"},
 		{`1.2.0<noembed id="example">`, `1.2.0&lt;noembed id="example">`},
