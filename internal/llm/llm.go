@@ -56,9 +56,11 @@ const qualifiedName = tableName + `(?:\s*\.\s*` + tableName + `)*`
 const tableNames = qualifiedName + `(?:\s*,\s*` + qualifiedName + `)*`
 const routineName = qualifiedName + `(?:\s*\([^;\n]*\))?`
 const truncateTables = `truncate\s+(?:table\s+)?` + tableNames
+const dropOwnedBy = `drop\s+owned\s+by\s+` + tableNames
 const destructiveDDL = `(?:drop\s+(?:table|index|role|user|schema|sequence|type|(?:materialized\s+)?view)\s+(?:if\s+exists\s+)?` + tableNames +
 	`|drop\s+trigger\s+(?:if\s+exists\s+)?` + qualifiedName + `(?:\s+on\s+` + qualifiedName + `)?` +
 	`|drop\s+(?:function|procedure)\s+(?:if\s+exists\s+)?` + routineName + `(?:\s*,\s*` + routineName + `)*` +
+	`|` + dropOwnedBy +
 	`|` + alterTableDrop +
 	`|` + truncateTables + `(?:\s+(?:restart|continue)\s+identity)?)` +
 	`(?:\s+(?:cascade|restrict))?`
@@ -96,7 +98,7 @@ func unfilteredUpdate(s string) bool {
 var migrationText = regexp.MustCompile(`(?i)\b(migrate|migrating|upgrade\s+instructions)\b|` +
 	`(^|[^\pL\pM\pN])migrations?[*_]*(\s*([:：–—]|-\s)|\s+(steps?|instructions?|guide|to|from|((is|are)\s+)?(required|mandatory|necessary)|must|should)\b)|` +
 	`\b(run|apply|perform|execute|start|complete|require[sd]?)\s+((the|a|your|this|all|any|database|schema|new|data|pending|outstanding|manual)\s+)*[*_]*migrations?($|[^\pL\pM\pN])|` +
-	`\b(run|execute)(\s+|:\s*)(?:` + alterTableDrop + `|` + truncateTables + `)|` +
+	`\b(run|execute)(\s+|:\s*)(?:` + dropOwnedBy + `|` + alterTableDrop + `|` + truncateTables + `)|` +
 	`\b(run|execute)(\s+|:\s*)` + deleteFrom + `[.!]?\s*(?:$|&&|;|\b(?:before|after|to)\b)|` +
 	`\b(run|execute)(\s+|:\s*)(drop\s+(?:database|function|procedure|table|trigger|index|role|user|schema|sequence|type|(?:materialized\s+)?view)|alembic\s+(upgrade|downgrade)|dotnet\s+ef\s+database\s+update|(?:bundle\s+exec\s+)?(?:bin/)?rails\s+db:(?:rollback|reset|drop|prepare|purge|setup)|flask\s+db\s+(upgrade|downgrade)|` + djangoFlush + `|flyway\s+clean|liquibase\s+(update|rollback)|diesel\s+migration\s+(run|revert)|sqitch\s+(deploy|revert)|(dbmate|goose)\s+(up|down)|(npx\s+)?(drizzle-kit|prisma\s+db)\s+push)\b|` +
 	commandStart + `(` + dropDatabase + `|` + destructiveDDL + `|` + deleteFrom + `|alembic\s+(upgrade|downgrade)\s+\S+|dotnet\s+ef\s+database\s+update(?:\s+(?:"[^"]+"|'[^']+'|\S+))?|(?:bundle\s+exec\s+)?(?:bin/)?rails\s+db:(?:rollback(?:\s+STEP=\d+)?|reset|drop|prepare|purge|setup)|flask\s+db\s+(upgrade|downgrade)|` + djangoFlush + `|flyway\s+clean|liquibase\s+(update|rollback\s+--tag(=|\s+)("[^"]+"|'[^']+'|\S+))|diesel\s+migration\s+(run|revert)|sqitch\s+(deploy|revert)|(dbmate|goose)\s+(up|down)|(npx\s+)?(drizzle-kit\s+push|` + prismaPush + `))[.!]?\s*(?:$|&&|;)|` +
