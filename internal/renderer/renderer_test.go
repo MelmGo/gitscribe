@@ -222,7 +222,7 @@ func TestJSONHistoryPreservesExtraFields(t *testing.T) {
 }
 
 func TestHTMLOpenersInReleaseNotes(t *testing.T) {
-	const history = "## [v1]\r\n<!-- preserved <style> <template> <title> -->\r\n- old"
+	const history = "## [v1]\r\n<!-- preserved <style> <textarea> <template> <title> -->\r\n- old"
 	const titles = `<title> <TITLE> <title lang="ru"> <title-example>`
 	const escapedTitles = `&lt;title> &lt;TITLE> &lt;title lang="ru"> <title-example>`
 	const templates = `<template> <TEMPLATE> <Template id="example"> <template-example>`
@@ -243,6 +243,10 @@ func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 			"### Fixed\n\n- handle &lt;style> &lt;STYLE> &lt;Style media=\"screen\"> ()\n"},
 		{"llm style", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: "handle <STYLE> <style> <Style media=\"screen\">", Migration: "replace <Style media=\"screen\"> with <style-example>"}}},
 			"### Breaking\n\n- handle &lt;STYLE> &lt;style> &lt;Style media=\"screen\"> ()\n  - replace &lt;Style media=\"screen\"> with <style-example>\n"},
+		{"offline textarea", Offline("v2", []parser.Change{{Section: "Fixed", Text: "handle <textarea> and <textarea-example>"}}),
+			"### Fixed\n\n- handle &lt;textarea> and <textarea-example> ()\n"},
+		{"llm textarea", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: "<TEXTAREA>", Migration: `replace <textarea rows="3">`}}},
+			"### Breaking\n\n- &lt;TEXTAREA> ()\n  - replace &lt;textarea rows=\"3\">\n"},
 		{"offline title", Offline("v2", []parser.Change{{Section: "Fixed", Text: titles}}),
 			"### Fixed\n\n- " + escapedTitles + " ()\n"},
 		{"llm title", Release{Version: "v2", Notes: []llm.Note{{Section: "Breaking", Text: titles, Migration: "replace " + titles}}},
@@ -285,6 +289,9 @@ func TestHTMLOpenersInReleaseNotes(t *testing.T) {
 func TestHTMLOpenersInVersion(t *testing.T) {
 	for _, tc := range []struct{ version, want string }{
 		{"1.2.0<!--", "1.2.0&lt;!--"},
+		{"1.2.0<textarea>", "1.2.0&lt;textarea>"},
+		{"1.2.0<TEXTAREA>", "1.2.0&lt;TEXTAREA>"},
+		{`1.2.0<textarea rows="3">`, `1.2.0&lt;textarea rows="3">`},
 		{"1.2.0<title>", "1.2.0&lt;title>"},
 		{"1.2.0<TITLE>", "1.2.0&lt;TITLE>"},
 		{`1.2.0<title lang="ru">`, `1.2.0&lt;title lang="ru">`},
